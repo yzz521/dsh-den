@@ -31,7 +31,7 @@ import { Modal } from '../components/Modal.js'
 import { Icon } from '../components/Icon.js'
 import { WorkspacePicker } from '../components/WorkspacePicker.js'
 import type { WorkspaceCandidate } from '../workspacePicker.js'
-import type { Dict } from '../viewTypes.js'
+import type { Dict, Project } from '../viewTypes.js'
 import type { TaskEditDraft } from '../app/contracts.js'
 import { useI18n } from '../i18n.js'
 
@@ -55,12 +55,16 @@ export type TaskCreateModalProps = {
   onFormWorkspaceChange: (path: string) => void
   /** 「浏览…」：由入口按入口身份分流（表单 / 编辑 / 快速录入共用一份目录弹窗）。 */
   onBrowseWorkspace: () => void
+  /** 可选项目列表（本 fork 新增；空数组时只显示"收集箱"一项）。 */
+  projects: Project[]
+  /** 默认选中的项目 id（= 当前项目页签；空串表示收集箱）。 */
+  defaultProjectId: string
   busy: boolean
 }
 
 export function TaskCreateModal({
   open, onClose, onSubmit, dictOf, defaultEstimateMinutes, defaultWorkspace,
-  workspaceChoices, formWorkspace, onFormWorkspaceChange, onBrowseWorkspace, busy,
+  workspaceChoices, formWorkspace, onFormWorkspaceChange, onBrowseWorkspace, projects, defaultProjectId, busy,
 }: TaskCreateModalProps): JSX.Element | null {
   const { t } = useI18n()
   if (!open) return null
@@ -76,6 +80,12 @@ export function TaskCreateModal({
         <label>{t('类型')}<select name="type" defaultValue="client_meeting">{dictOf('type').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         <label>{t('优先级')}<select name="priority" defaultValue="p2">{dictOf('priority').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         <label>{t('状态')}<select name="status" defaultValue="todo">{dictOf('status').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
+        {/* 项目（本 fork 新增）：默认跟随当前项目页签 —— 用户切到某项目再建任务，
+            期望的就是"建在这个项目下"，不该再让人手动选一遍。 */}
+        <label>{t('项目')}<select name="projectId" defaultValue={defaultProjectId}>
+          <option value="">{t('收集箱（不属于任何项目）')}</option>
+          {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select></label>
         <label>{t('截止时间')}<input name="due" type="datetime-local" /></label>
         <label>{t('重复')}<select name="recurrence" defaultValue="none">{dictOf('recurrence').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         {/* 与编辑弹窗同一套字段与文案：同一字段两个入口两套说法 = 迟早打架 */}

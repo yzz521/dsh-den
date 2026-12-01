@@ -25,6 +25,8 @@ export function WorkbenchBody(props: WorkbenchAssembly): JSX.Element {
   const { openSessionInPanel, startAISession } = props.ai.actions
   const { busy } = props.busyApi
   const { bootstrap, childrenOf, dictOf, dicts, pendingMap, selected, taskKnowledge, tasks } = props.data
+  /** 项目列表（本 fork 新增）：bootstrap 下发；旧服务端不下发时按空数组（只剩"全部+收集箱"）。 */
+  const projects = bootstrap?.projects ?? []
   const { archiveSelectedTask, completeTaskFromProgress, createSubtask, patchTask, restoreTask, saveProgress } = props.data.actions
   const { addingPlanTaskId, calMode, capacity, capacityEdit, capacityExpanded, cursor, dayPanel, monthGrid, picked, weekDays } = props.day
   const { addTaskToPlan, moveMonth, moveWeek, setCalMode, setCapacityEdit, setCapacityExpanded, setCursor, setPicked } = props.day.actions
@@ -212,6 +214,7 @@ export function WorkbenchBody(props: WorkbenchAssembly): JSX.Element {
                 detail={detail}
                 dicts={dicts}
                 dictOf={dictOf}
+                projects={projects}
                 pendingMap={pendingMap}
                 settings={settings}
                 taskKnowledge={taskKnowledge}

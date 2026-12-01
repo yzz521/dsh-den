@@ -209,6 +209,8 @@ export function taskInputFromBody(body: Record<string, unknown>): TaskInput {
     estimatedMinutes: clampEstimateForStorage(body.estimatedMinutes),
     source: str('source'),
     parentId: body.parentId === null ? null : str('parentId'),
+    // 项目（本 fork 新增）：`null`/缺省都落到"收集箱"或"继承父任务"，由 repo 层判定。
+    projectId: body.projectId === null ? null : str('projectId'),
     workspacePath: body.workspacePath === null ? null : str('workspacePath'),
     extra: typeof body.extra === 'object' && body.extra !== null ? body.extra as Record<string, unknown> : undefined,
     recurrenceCode: recurrenceCode ?? null,

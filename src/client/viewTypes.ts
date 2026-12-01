@@ -8,9 +8,31 @@ export type { PromptContentPart }
 
 
 export interface Dict { kind: string; code: string; name: string; config: Record<string, unknown>; builtin?: number; active?: number; sortOrder?: number; createdAt?: string; updatedAt?: string }
+/**
+ * 项目（视图侧）。
+ *
+ * 本 fork 新增模型：一条任务最多属于一个项目；`projectId === null` = 收集箱。
+ * `taskCount` / `openTaskCount` 是**服务端算好的展示数字**（`/api/workbench/projects`），
+ * 列表页的页签徽标改为本地按当前数据源现算，不依赖它（避免两把尺子）。
+ */
+export interface Project {
+  id: string
+  name: string
+  description: string
+  color: string
+  sortOrder: number
+  archived: number
+  createdAt: string
+  updatedAt: string
+  taskCount?: number
+  openTaskCount?: number
+}
+
 export interface Task {
   id: string
   parentId: string | null
+  /** 所属项目；`null` = 收集箱。旧服务端不下发时为 undefined（按收集箱显示）。 */
+  projectId?: string | null
   title: string
   description: string
   typeCode: string
@@ -83,6 +105,8 @@ export interface Bootstrap {
    * `undefined`（旧服务端 / bootstrap 还没回来）= **按不可用处理**，宁可不显示。
    */
   memoryAvailable?: boolean
+  /** 项目列表（本 fork 新增）；旧服务端/未下发时按空数组处理（只剩"全部 + 收集箱"两页签）。 */
+  projects?: Project[]
 }
 export interface TaskDetail { task: Task; children: Task[]; sessions: Array<Record<string, unknown>>; reminders: Array<{ id: string; taskId: string; offsetMinutes: number; methodCode: string; firedAt: string | null; skippedAt?: string | null; acknowledgedAt?: string | null }>; events: Array<Record<string, unknown>>; reviews: Array<Record<string, unknown>>;
   /**

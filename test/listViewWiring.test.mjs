@@ -238,7 +238,9 @@ test('知识库与任务页共用同一个 Tab 组件（同一语义不写两遍
   assert.match(taskListHookSource, /import \{ ALL, buildTabs, toggleTab, type TabItem \} from '\.\.\/components\/TabBar\.js'/, '选中/计数走同一个纯函数模块')
   // 两处都必须是 TabBar，不许谁偷偷再写一份自己的 Tab
   assert.equal((knowledgeSource.match(/<TabBar/g) ?? []).length, 1)
-  assert.equal((taskListViewSource.match(/<TabBar/g) ?? []).length, 1)
+  // 本 fork：任务页多了一行**项目页签**（项目 / 类型两个维度各一排），所以是 2 个 TabBar。
+  // 判据的本意不变：每个页签条都必须是共用的 TabBar，不许自建。
+  assert.equal((taskListViewSource.match(/<TabBar/g) ?? []).length, 2)
   assert.equal((indexSource.match(/<TabBar/g) ?? []).length, 0, '入口不再直接装配 TabBar（D17/P3-1 后归 TaskListView）')
   assert.doesNotMatch(knowledgeSource, /data-kind-tab/, '旧的自建 Tab 类名应已消失')
 })

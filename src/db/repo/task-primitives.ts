@@ -11,6 +11,8 @@ import { nowIso, type TaskRow } from '../repo.js'
 export interface RawTaskRow {
   id: string
   parent_id: string | null
+  /** 所属项目（迁移 20 起）；`null` = 收集箱。 */
+  project_id: string | null
   title: string
   description: string
   type_code: string
@@ -129,6 +131,7 @@ export function parseTask(row: RawTaskRow | undefined, db?: DatabaseSync): TaskR
   const task: TaskRow = {
     id: row.id,
     parentId: row.parent_id,
+    projectId: row.project_id ?? null,
     title: row.title,
     description: row.description,
     typeCode: row.type_code,

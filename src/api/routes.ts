@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
 import {
-  ensureRecurringInstances, fireReminder, getDailyPlan, getTask, listDictionaries, listDueReminders, listTasks,
+  ensureRecurringInstances, fireReminder, getDailyPlan, getTask, listDictionaries, listDueReminders, listProjects, listTasks,
   localDateString, readMeta, repairParentCompletion, writeMeta,
 } from '../db/repo.js'
 import { makeAiSessionRoutes } from './routes/ai-sessions.js'
@@ -27,6 +27,7 @@ import { makePersonaRoutes, type PersonaRouteOptions } from './routes/personas.j
 import { makeQuickAttachmentRoutes } from './routes/quick-attachments.js'
 import { makeReminderRoutes, type ReminderRouteDeps } from './routes/reminders.js'
 import { makeReportRoutes } from './routes/reports.js'
+import { makeProjectRoutes, projectView } from './routes/projects.js'
 import { makeTaskRoutes } from './routes/tasks.js'
 import type { TeamMemoryService } from '../review-memory.js'
 import { teamMemoryAvailable } from '../review-memory.js'
@@ -398,10 +399,13 @@ export function makeRoutes(db: DatabaseSync, deps: WorkbenchRouteDeps = {}): Web
            * 判据在 `teamMemoryAvailable()`（看 `~/.dsh/memory` 是否存在，或环境变量显式声明）。
            */
           memoryAvailable: teamMemoryAvailable(),
+          // 项目页签（本 fork 新增）：连任务数一起给，界面切页签不用再发一次请求。
+          projects: listProjects(db).map((project) => projectView(db, project)),
         })
       },
     },
     ...makeTaskRoutes(db),
+    ...makeProjectRoutes(db),
     // ------------------------------------------------------------------ maintenance
     {
       kind: 'exact',

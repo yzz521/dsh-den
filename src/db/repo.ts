@@ -55,6 +55,11 @@ export interface TaskInput {
   estimatedMinutes?: number | null
   source?: string
   parentId?: string | null
+  /**
+   * 所属项目。**缺省 = 继承父任务的 project_id**（子任务跟着顶层走）；
+   * 显式给 `null` 表示"显式放进收集箱"，不会被继承覆盖。
+   */
+  projectId?: string | null
   workspacePath?: string | null
   /**
    * 显式进度（0–99）。**只由 `repo/progress.ts#setTaskProgress` 写** ——
@@ -90,6 +95,8 @@ export interface TaskPatch {
   progressPercent?: number
   /** 改父任务：undefined = 不变；null = 移到顶层；字符串 = 挂到该父任务下（仓储层会做存在/归档/防环校验）。 */
   parentId?: string | null
+  /** 改项目：undefined = 不变；null = 移到收集箱；字符串 = 该项目 id（整棵子树一起级联）。 */
+  projectId?: string | null
   extra?: Record<string, unknown>
   recurrenceCode?: string | null
   recurrenceRule?: Record<string, unknown>
@@ -98,6 +105,8 @@ export interface TaskPatch {
 export interface TaskRow {
   id: string
   parentId: string | null
+  /** 所属项目；`null` = 收集箱（存量任务迁移后的状态，见 schema 迁移 20）。 */
+  projectId: string | null
   title: string
   description: string
   typeCode: string
@@ -152,6 +161,13 @@ export {
 // 任务域已抽到 repo/tasks.ts
 import { createTask, getTask, listTasks, listChildren, updateTask } from './repo/tasks.js'
 export { createTask, getTask, listTasks, listChildren, updateTask, taskIdProblem } from './repo/tasks.js'
+
+// 项目域（本 fork 新增，见 docs/fork/projects.md）
+export {
+  MAX_PROJECT_NAME_LENGTH, normalizeProjectName, findProjectByName, getProject, listProjects,
+  countProjectTasks, createProject, updateProject, deleteProject, assertProjectUsable,
+} from './repo/projects.js'
+export type { ProjectInput, ProjectPatch, ProjectRow } from './repo/projects.js'
 
 // 状态聚合与级联已抽到 repo/status.ts
 import {

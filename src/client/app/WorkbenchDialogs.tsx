@@ -20,6 +20,8 @@ import { draftKindLabel, fmtTime } from '../format.js'
 import { MAX_QUICK_DOCUMENTS, MAX_QUICK_IMAGES, isQuickImageDraft } from '../quickAttachments.js'
 import { quickWorkspaceSourceLabel, shouldRememberQuickWorkspace } from '../quickWorkspaceDefault.js'
 import { TaskCreateModal, TaskEditModal } from '../views/TaskFormModal.js'
+import { ALL } from '../components/TabBar.js'
+import { INBOX } from '../hooks/useTaskListModel.js'
 import { useI18n } from '../i18n.js'
 
 export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
@@ -266,6 +268,15 @@ export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
         formWorkspace={formWorkspace}
         onFormWorkspaceChange={forms.actions.setFormWorkspace}
         onBrowseWorkspace={() => openDirPicker('form')}
+        projects={props.data.bootstrap?.projects ?? []}
+        /**
+         * 默认项目 = 当前项目页签（"全部/收集箱"时留空 = 收集箱）。
+         * 在某个项目页签里点"新建"，用户的期望必然是"建在这个项目下"。
+         */
+        defaultProjectId={(() => {
+          const filter = props.taskList.projectFilter
+          return filter === ALL || filter === INBOX ? '' : filter
+        })()}
         busy={busy}
       />
 

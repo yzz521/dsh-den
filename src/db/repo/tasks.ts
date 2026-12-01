@@ -9,6 +9,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { parseTask, effectiveDueAtForTask, effectiveWorkspacePathForTask, appendEvent, collectArchivedDescendants, isDescendantOf, type RawTaskRow } from './task-primitives.js'
 import { listDictionaries } from './dictionaries.js'
 import { nowIso, type TaskInput, type TaskPatch, type TaskRow } from '../repo.js'
+import { assertProjectUsable } from './projects.js'
 
 
 /**
@@ -38,6 +39,43 @@ export function taskIdProblem(id: string): string | undefined {
 }
 
 /**
+ * 这条任务该落在哪个项目（建任务时）。
+ *
+ * 口径（docs/fork/projects.md）：**归属跟着顶层走**。
+ * - 顶层任务：显式 `projectId` → 校验后用它；缺省 → 收集箱（null）；
+ * - 子任务：一律跟随父任务的项目。显式给了别的项目就**当场拒绝**而不是静默改写 ——
+ *   否则"子任务在 A、父任务在 B"会让按项目筛选的结果自相矛盾。
+ */
+function resolveCreateProjectId(db: DatabaseSync, parentId: string | null, explicit: string | null | undefined): string | null {
+  if (parentId === null) {
+    if (explicit === undefined || explicit === null) return null
+    return assertProjectUsable(db, explicit).id
+  }
+  const inherited = getTask(db, parentId)?.projectId ?? null
+  if (explicit !== undefined && explicit !== null && explicit !== inherited) {
+    throw new Error('子任务必须与父任务在同一个项目里；请改父任务的项目，或把这条任务建到目标项目的顶层任务下。')
+  }
+  return inherited
+}
+
+/**
+ * 把整棵子树的 `project_id` 对齐到根（不含根自己）。
+ *
+ * 只在"根的项目真的变了"或"根换了父任务"时调用；用递归 CTE 一次写完，
+ * 层级深也不会出现"改到一半"的中间态。
+ */
+function cascadeProjectToDescendants(db: DatabaseSync, rootId: string, projectId: string | null): void {
+  db.prepare(`
+    WITH RECURSIVE sub(id) AS (
+      SELECT id FROM tasks WHERE parent_id = ?
+      UNION
+      SELECT t.id FROM tasks t JOIN sub ON t.parent_id = sub.id
+    )
+    UPDATE tasks SET project_id = ? WHERE id IN (SELECT id FROM sub)
+  `).run(rootId, projectId)
+}
+
+/**
  * 建任务。
  *
  * `input.id` 由调用方预先分配时逐字使用（澄清阶段要先把资料夹建出来，
@@ -60,9 +98,12 @@ export function createTask(db: DatabaseSync, input: TaskInput, actor = 'user', a
     }
   }
   const id = explicitId !== '' ? explicitId : randomUUID()
+  const parentId = input.parentId ?? null
+  const projectId = resolveCreateProjectId(db, parentId, input.projectId)
   const task: TaskRow = {
     id,
-    parentId: input.parentId ?? null,
+    parentId,
+    projectId,
     title: input.title,
     description: input.description ?? '',
     typeCode: input.typeCode,
@@ -92,13 +133,13 @@ export function createTask(db: DatabaseSync, input: TaskInput, actor = 'user', a
   task.effectiveWorkspacePath = effectiveWorkspacePathForTask(db, task)
   db.prepare(`
     INSERT INTO tasks
-      (id, parent_id, title, description, type_code, status_code, priority_code,
+      (id, parent_id, project_id, title, description, type_code, status_code, priority_code,
        ai_policy_code, due_at, all_day, estimated_minutes, source, workspace_path, progress_percent, archived, extra,
        recurrence_code, recurrence_rule, recurrence_master_id, recurrence_last_generated,
        created_at, updated_at, completed_at, cancelled_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
-    task.id, task.parentId, task.title, task.description, task.typeCode,
+    task.id, task.parentId, task.projectId, task.title, task.description, task.typeCode,
     task.statusCode, task.priorityCode, task.aiPolicyCode, task.dueAt, task.allDay,
     task.estimatedMinutes, task.source, task.workspacePath, task.progressPercent, JSON.stringify(task.extra),
     task.recurrenceCode, JSON.stringify(task.recurrenceRule), task.recurrenceMasterId, task.recurrenceLastGenerated,
@@ -175,9 +216,28 @@ export function updateTask(db: DatabaseSync, id: string, patch: TaskPatch, actor
   if (before === undefined) return undefined
   // 改父任务：undefined = 不变，null = 移到顶层，字符串 = 挂到该父任务下（先校验再写）。
   const parentId = patch.parentId === undefined ? before.parentId : assertParentChangeAllowed(db, before, patch.parentId)
+  /**
+   * 项目归属（三选一，顺序即优先级）：
+   * 1. 显式 `patch.projectId`（null = 收集箱）；
+   * 2. 换了父任务 → 跟随新父任务的项目（顶层则保留原项目）；
+   * 3. 都没变 → 保持原项目。
+   * 有了父任务就必须与父任务一致（见 `resolveCreateProjectId` 的同一口径）。
+   */
+  const projectId: string | null = patch.projectId !== undefined
+    ? (patch.projectId === null ? null : assertProjectUsable(db, patch.projectId).id)
+    : parentId !== before.parentId
+      ? (parentId === null ? before.projectId : getTask(db, parentId)?.projectId ?? null)
+      : before.projectId
+  if (parentId !== null) {
+    const parentProject = getTask(db, parentId)?.projectId ?? null
+    if (projectId !== parentProject) {
+      throw new Error('子任务必须与父任务在同一个项目里；要换项目请把任务移到目标项目的顶层任务下（或改父任务的项目）。')
+    }
+  }
   const next: TaskRow = {
     ...before,
     parentId,
+    projectId,
     title: patch.title ?? before.title,
     description: patch.description ?? before.description,
     typeCode: patch.typeCode ?? before.typeCode,
@@ -203,18 +263,28 @@ export function updateTask(db: DatabaseSync, id: string, patch: TaskPatch, actor
     UPDATE tasks SET
       title = ?, description = ?, type_code = ?, status_code = ?, priority_code = ?,
       ai_policy_code = ?, due_at = ?, all_day = ?, estimated_minutes = ?, archived = ?,
-      workspace_path = ?, parent_id = ?, extra = ?, recurrence_code = ?, recurrence_rule = ?,
+      workspace_path = ?, parent_id = ?, project_id = ?, extra = ?, recurrence_code = ?, recurrence_rule = ?,
       progress_percent = ?,
       updated_at = ?, completed_at = ?, cancelled_at = ?
     WHERE id = ?
   `).run(
     next.title, next.description, next.typeCode, next.statusCode, next.priorityCode,
     next.aiPolicyCode, next.dueAt, next.allDay, next.estimatedMinutes, next.archived,
-    next.workspacePath, next.parentId, JSON.stringify(next.extra), next.recurrenceCode, JSON.stringify(next.recurrenceRule),
+    next.workspacePath, next.parentId, next.projectId, JSON.stringify(next.extra), next.recurrenceCode, JSON.stringify(next.recurrenceRule),
     next.progressPercent,
     next.updatedAt, next.completedAt, next.cancelledAt, id,
   )
+  // 项目变了 → 整棵子树跟着走（"归属跟着顶层走"这条不变量只能在这里维护）。
+  if (next.projectId !== before.projectId) cascadeProjectToDescendants(db, id, next.projectId)
   appendEvent(db, id, 'updated', { before, after: next, actor, at })
+  if (next.projectId !== before.projectId) {
+    appendEvent(db, id, 'project_changed', {
+      before: { projectId: before.projectId },
+      after: { projectId: next.projectId },
+      actor,
+      at,
+    })
+  }
   // 改父任务额外留一条可读事件：任务详情「记录」页签直接显示「父任务：A → B」，
   // 而不是让用户从 before/after JSON 里自己比对 parent_id。
   if (next.parentId !== before.parentId) {

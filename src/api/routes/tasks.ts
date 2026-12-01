@@ -29,7 +29,19 @@ export function makeTaskRoutes(db: DatabaseSync): WebRoute[] {
             ensureRecurringInstances(db)
             const parentId = url.searchParams.get('parent_id') ?? undefined
             const archivedOnly = url.searchParams.get('archived') === 'true'
-            const tasks = archivedOnly ? listArchivedTasks(db) : listTasks(db, { parentId })
+            const projectId = url.searchParams.get('project_id')
+            let tasks = archivedOnly ? listArchivedTasks(db) : listTasks(db, { parentId })
+            /**
+             * 项目筛选（本 fork 新增）：`project_id=<id>` 只留该项目的任务，
+             * `project_id=inbox` 只留收集箱（projectId 为 null）。
+             *
+             * 服务端筛一次是为了让脚本/外部调用方也用同一套语义；界面仍然拿全量在本地筛
+             * （一次请求、切页签不闪）。因为"子任务跟着顶层走"是库里的不变量，
+             * 按项目筛不会把树切断。
+             */
+            if (projectId !== null && !archivedOnly) {
+              tasks = tasks.filter((task) => projectId === 'inbox' ? task.projectId === null : task.projectId === projectId)
+            }
             return writeJson(res, 200, { ok: true, tasks: tasks.map(publicTask), archivedOnly })
           }
           if (method === 'POST') {
@@ -123,6 +135,14 @@ export function makeTaskRoutes(db: DatabaseSync): WebRoute[] {
             if ('workspacePath' in body) patch.workspacePath = typeof body.workspacePath === 'string' ? body.workspacePath : null
             // 改父任务：string = 挂到该父任务下；null / 空串 = 移到顶层。
             // 存在性、归档与防环校验都在仓储层（updateTask），抛出的中文原因由下面的 catch 统一转 400。
+            // 改项目：string = 该项目 id；null / 空串 = 收集箱。
+            // 校验（项目存在/未归档、子任务必须与父任务同项目）全在仓储层，抛中文原因由 catch 转 400。
+            if ('projectId' in body) {
+              const rawProjectId = body.projectId
+              if (rawProjectId === null || rawProjectId === undefined) patch.projectId = null
+              else if (typeof rawProjectId === 'string') patch.projectId = rawProjectId.trim() === '' ? null : rawProjectId
+              else return writeJson(res, 400, { error: 'projectId 必须是项目 id 字符串或 null（null 表示移到收集箱）' })
+            }
             if ('parentId' in body) {
               const rawParentId = body.parentId
               if (rawParentId === null || rawParentId === undefined) patch.parentId = null

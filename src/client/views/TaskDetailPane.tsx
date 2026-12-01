@@ -26,7 +26,7 @@ import { MarkdownText } from '../components/MarkdownText.js'
 import { useI18n } from '../i18n.js'
 import { taskProgressView } from '../taskProgressView.js'
 import { eventIcon, eventLabel, fmtTime, roleLabel, shortId, toLocalInput } from '../format.js'
-import type { Dict, DshSessionListState, DshSessionSummary, KnowledgeEntry, Task, TaskDetail } from '../viewTypes.js'
+import type { Dict, DshSessionListState, DshSessionSummary, KnowledgeEntry, Project, Task, TaskDetail } from '../viewTypes.js'
 import type { WorkbenchSettings } from '../../shared/contracts.js'
 import type { StartAISessionFn, UseKnowledgeResult } from '../hooks/useKnowledge.js'
 import type { UseTaskDetailModelResult } from '../hooks/useTaskDetailModel.js'
@@ -37,6 +37,8 @@ export type TaskDetailPaneProps = {
   selected: TaskDetail | null
   /** 任务详情域模型：页签 / 会话选择器 / 事件折叠（唯一 owner = `hooks/useTaskDetailModel.ts`）。 */
   detail: UseTaskDetailModelResult
+  /** 项目列表（本 fork 新增）：详情里"这条任务属于哪个项目"的唯一来源。 */
+  projects: Project[]
   /** 字典全量（「重复」那一行用 `dicts.find(...)` 直接找，保持拆分前写法）。 */
   dicts: Dict[]
   dictOf: (kind: string) => Dict[]
@@ -86,7 +88,7 @@ export type TaskDetailPaneProps = {
 }
 
 export function TaskDetailPane({
-  selected, detail, dicts, dictOf, pendingMap, settings, taskKnowledge, knowledge, busy,
+  selected, detail, dicts, dictOf, projects, pendingMap, settings, taskKnowledge, knowledge, busy,
   editing, onOpenEdit, subtaskParent, onAddSubtask, onCancelSubtask, startAISession, setNotice, patchTask,
   saveProgress, completeTaskFromProgress, archiveSelectedTask, openTask, onRestoreTask, onCreateSubtask,
   setView, isSessionUsable, sessionCandidates, sessionListSnapshot, linkedSessionIds, linkExistingSession,
@@ -147,6 +149,20 @@ export function TaskDetailPane({
                 {dictOf('ai_policy').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
               </select>
             </label>
+            {/* 项目（本 fork 新增）：子任务跟随父任务（服务端也会拒绝跨项目的子任务），
+                所以子任务这里只显示归属、不给下拉 —— 不给一个点了必然失败的按钮。 */}
+            {selected.task.parentId === null ? (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' }}>{t('项目')}
+                <select style={{ background: 'var(--dsw-alias-bg-base,#17171a)', color: 'inherit', fontWeight: 600, border: '1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.2))', borderRadius: 8, padding: '6px 10px' }} value={selected.task.projectId ?? ''} onChange={(e) => void patchTask(selected.task.id, { projectId: e.target.value === '' ? null : e.target.value })}>
+                  <option value="">{t('收集箱')}</option>
+                  {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <span style={{ alignSelf: 'center', fontSize: 12, color: 'var(--dsw-alias-label-secondary)' }}>
+                {t('项目：')}{projects.find((project) => project.id === selected.task.projectId)?.name ?? t('收集箱')}{t('（跟随父任务）')}
+              </span>
+            )}
           </div>
         )}
         <div style={{ fontSize: 12, color: '#999', marginBottom: 4 }}>{t('截止：')}{selected.task.effectiveDueAt === null ? t('无') : fmtTime(selected.task.effectiveDueAt)}{selected.task.dueAt === null && selected.task.effectiveDueAt !== null ? t('（继承父任务）') : ''}</div>

@@ -1,5 +1,7 @@
 # dsh-personal-workbench
 
+> **⚠️ 这是二开 fork（yzz）**：在上游 [Dely0/dsh-personal-workbench](https://github.com/Dely0/dsh-personal-workbench) 的基础上加了 **「项目」层**（任务可归属到一个项目，未归属的进「收集箱」）。许可证与上游一致（MIT），版权与出处见 [LICENSE](./LICENSE) 与 [NOTICE-fork.md](./NOTICE-fork.md)。fork 的差异清单见文末「本 fork 改了什么」。
+
 [![npm version](https://img.shields.io/npm/v/@dely0/dsh-personal-workbench)](https://www.npmjs.com/package/@dely0/dsh-personal-workbench)
 [![license](https://img.shields.io/npm/l/@dely0/dsh-personal-workbench)](./LICENSE)
 
@@ -219,3 +221,40 @@ from [@SnowNight777](https://github.com/SnowNight777) (model picker, #19/#20),
 [@Chewbacca96](https://github.com/Chewbacca96) (deeper i18n pass, #18). External contributions and bundled
 MIT-licensed persona sources are listed in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 Licensed under [MIT](./LICENSE).
+
+---
+
+## 本 fork 改了什么
+
+只加一件事：**项目**。其余能力与上游 1.17.2 一致。
+
+- 数据（迁移 20）：新表 `projects`；`tasks.project_id`（`NULL` = 收集箱）。存量任务**不回填**，一律进收集箱。
+- 项目归属：一条任务最多一个项目；**子任务跟随父任务**（跨项目子任务会被拒），父任务换项目时整棵子树级联。
+- 界面：「任务」页顶部多了项目页签（全部 / 收集箱 / 各项目，带条数徽标）；`＋ 项目` / `重命名` / `删除项目`（删除时任务移到收集箱，**不删任务**）；新建任务弹窗与任务详情都能选项目。
+- AI：`workbench_submit_task` / `workbench_update_task` 新增 `project` 参数（按**项目名**精确匹配，查不到会报错并列出现有项目）；新增只读工具 `workbench_list_projects`。建/改名/删项目只在界面做，AI 不建项目。
+- API：`/api/workbench/projects`（GET/POST/PATCH/DELETE）、任务列表支持 `?project_id=`、bootstrap 下发 `projects`。
+
+### 怎么装（本机实际做法）
+
+它与官方 `@dely0/dsh-personal-workbench` **不能共存**（工具名 / 路由前缀 / service id 全撞），只能替换。两个包同版本号，装的只有一套。
+
+```bash
+# 1) 备份（数据库 + 官方插件目录）
+mkdir -p ~/.dsh/workbench/backup-$(date +%Y%m%d)
+cp ~/.dsh/workbench/workbench.db* ~/.dsh/workbench/backup-*/ 2>/dev/null
+cp -R ~/.dsh/profiles/desktop/node_modules/@dely0/dsh-personal-workbench \
+      ~/.dsh/workbench/backup-$(date +%Y%m%d)/plugin-official
+
+# 2) 构建本仓库
+pnpm install && pnpm build
+
+# 3) 覆盖到 profile（`dsh plugin add <本地路径>` 因 pnpm store 版本不兼容会报
+#    ERR_PNPM_UNEXPECTED_STORE，所以直接覆盖构建产物；版本号保持 1.17.2 以免宿主校验不一致）
+rsync -a --delete lib/ ~/.dsh/profiles/desktop/node_modules/@dely0/dsh-personal-workbench/lib/
+cp package.json cordis.patch.yml LICENSE* NOTICE-fork.md README.md \
+   ~/.dsh/profiles/desktop/node_modules/@dely0/dsh-personal-workbench/
+
+# 4) 重启 DSH（服务端代码在宿主启动时加载；重启时数据库自动迁移到 20）
+```
+
+回滚：把 `plugin-official/` 拷回原路径，再用备份的 `workbench.db*` 覆盖回去。

@@ -4,7 +4,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite'
 
-export const SCHEMA_VERSION = 19
+export const SCHEMA_VERSION = 20
 
 export interface Migration {
   version: number
@@ -585,6 +585,40 @@ export const MIGRATIONS: Migration[] = [
       if (diagnostics.length > 0) {
         for (const line of diagnostics) console.warn(`[dsh-personal-workbench] migration 19: ${line}`)
       }
+    },
+  },
+  {
+    version: 20,
+    name: 'projects',
+    /**
+     * 项目层（本 fork 的唯一新增模型，见 docs/fork/projects.md）。
+     *
+     * 口径三条：
+     * 1. **单归属**：一条任务最多属于一个项目；`project_id IS NULL` = 收集箱。
+     * 2. **归属跟着顶层走**：子任务的 `project_id` 与所属顶层任务保持一致
+     *    （建子任务时继承、改父任务/改项目时整棵子树一起级联，见 `repo/tasks.ts`）。
+     *    这样"按项目筛任务"不必逐条向上找祖先。
+     * 3. **存量任务一律进收集箱**：旧行 `project_id` 为 NULL，不需要任何回填 ——
+     *    猜测"这条任务属于哪个项目"正是本项目最忌讳的静默改写。
+     */
+    up(db) {
+      db.exec(`
+        CREATE TABLE projects (
+          id          TEXT PRIMARY KEY,
+          name        TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          color       TEXT NOT NULL DEFAULT '',
+          sort_order  INTEGER NOT NULL DEFAULT 0,
+          archived    INTEGER NOT NULL DEFAULT 0,
+          created_at  TEXT NOT NULL,
+          updated_at  TEXT NOT NULL
+        ) STRICT;
+
+        ALTER TABLE tasks ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
+        CREATE INDEX idx_tasks_project ON tasks(project_id);
+        CREATE INDEX idx_projects_sort ON projects(sort_order, name);
+        CREATE UNIQUE INDEX idx_projects_name_active ON projects(name) WHERE archived = 0;
+      `)
     },
   },
 ]

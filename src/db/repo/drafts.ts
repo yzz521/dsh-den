@@ -257,6 +257,9 @@ export function confirmTaskDraft(
       estimatedMinutes: typeof payload.estimatedMinutes === 'number' ? payload.estimatedMinutes : null,
       source: typeof payload.source === 'string' ? payload.source : 'nl',
       parentId,
+      // 项目（本 fork 新增）：草稿 payload 里带就落进去；子任务在上面的 walkChildren 里
+      // 由 createTask 从父任务继承，不需要在这里逐条传。
+      projectId: typeof payload.projectId === 'string' && payload.projectId !== '' ? payload.projectId : null,
       // 用校验后的**归一化**路径：`/mnt/d/code` 在 Windows 上会被存成 `D:\code`，
       // 避免同一个工作区因为写法不同被当成两个。
       workspacePath: workspaceCheck.normalized,

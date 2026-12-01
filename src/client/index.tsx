@@ -497,7 +497,7 @@ function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; clos
    * hook 内部的调用次序也与拆分前那批 `useState` / `useMemo` 一致。常驻在顶层、不放进条件视图，
    * 所以切视图不会重置列表的筛选与展开集合（设计 §4.2）。
    */
-  const taskList = useTaskListModel({ tasks, dictOf })
+  const taskList = useTaskListModel({ tasks, dictOf, projects: data.bootstrap?.projects ?? [] })
   /**
    * 「恢复任务」与「新建子任务」的请求本体（D17/P3-2 从详情面板搬上来的）。
    *

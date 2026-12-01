@@ -30,7 +30,7 @@ import { ReminderScheduler } from './reminder/scheduler.js'
 import { readWeixinInboundCount } from './reminder/weixin-status.js'
 import type { TeamMemoryService } from './review-memory.js'
 import { taskWorkspaceFolderName } from './client/taskFolder.js'
-import { loadPersonaTool, proposeDailyPlanTool, proposeIdeaClustersTool, proposeSubtasksTool, readPersonaResourceTool, requestCompletionTool, saveTaskMemoryTool, submitIdeaTasksTool, submitKnowledgeTool, submitReportTool, submitReviewTool, submitTaskTool, updateProgressTool, updateTaskTool, type PersonaDependencyPreflight } from './tools.js'
+import { listProjectsTool, loadPersonaTool, proposeDailyPlanTool, proposeIdeaClustersTool, proposeSubtasksTool, readPersonaResourceTool, requestCompletionTool, saveTaskMemoryTool, submitIdeaTasksTool, submitKnowledgeTool, submitReportTool, submitReviewTool, submitTaskTool, updateProgressTool, updateTaskTool, type PersonaDependencyPreflight } from './tools.js'
 import { AUTO_EXPERT_PROMPT_BLOCK_NAME, AUTO_EXPERT_PROMPT_ORDER, buildAutoExpertPrompt } from './experts/catalog.js'
 import { expertCommandDefinition } from './experts/command.js'
 import { probeExpertSkills, probeExpertSubagents, selectSpawnProvider } from './experts/host-adapter.js'
@@ -69,6 +69,7 @@ function probeService<T>(ctx: unknown, name: string): T | undefined {
 const WORKBENCH_GUIDANCE = [
   '本机已安装 dsh-personal-workbench 插件（个人工作台）：侧边栏「工作台」入口；',
   'V1 能力：日历 + 任务列表、自然语言快速录入与 AI 澄清、子任务拆解（AI 提案 + 用户确认）、任务关联多个 Harness 会话。',
+  '项目（本 fork 新增）：任务可以归属到**一个**项目；不属于任何项目的任务在「收集箱」里。用户提到项目时：先用 workbench_list_projects 确认项目名，再用 workbench_submit_task / workbench_update_task 的 project 参数按**名字**指定（查不到会报错并列出可用项目，不要自己编名字）；新建/改名/删除项目只在界面做（「任务」页的「＋ 项目」），AI 不建项目。子任务的项目跟随父任务，不能单独改；父任务换项目会连子任务一起换。',
   'V1.5 已提供任务“执行”：任意节点（含父任务）均可执行，执行会话完成后应调用 workbench_request_completion 提交验收申请，由用户验收后完成；父任务验收通过时未完成子任务会级联完成。AI 不得直接把任务标记为完成/取消。',
   '任务进度（进度是显式值，不由子任务比例派生）：执行过程中**阶段性推进后请主动调用 workbench_update_progress 报一次进度**（0–99 直接生效，不需要用户确认）；这部分工作全部做完时调用 workbench_update_progress progress=100 并给出 summary —— 100 不是可存储的进度，它等同于提交完成验收申请（与 workbench_request_completion 同一条路径），AI 永远不能直接把任务标记为已完成/已取消。咨询/拆解/排序会话不得被这条提示诱导去执行任务。',
   '任务共享记忆：执行/拆解/咨询过程中有关键上下文、阶段性结论或决策时，请调用 workbench_save_task_memory 保存到任务共享记忆；同一任务/子树下的后续会话会自动加载这些记忆。',
@@ -539,7 +540,7 @@ function applyReady(ctx: Context, db: DatabaseSync, config: Config): void {
     () => {
       const disposers = [
         submitTaskTool(db), proposeSubtasksTool(db), proposeDailyPlanTool(db), submitReportTool(db), submitKnowledgeTool(db),
-        proposeIdeaClustersTool(db), submitIdeaTasksTool(db), updateTaskTool(db), updateProgressTool(db), requestCompletionTool(db), submitReviewTool(db), saveTaskMemoryTool(db),
+        proposeIdeaClustersTool(db), submitIdeaTasksTool(db), updateTaskTool(db), listProjectsTool(db), updateProgressTool(db), requestCompletionTool(db), submitReviewTool(db), saveTaskMemoryTool(db),
         /**
          * 角色（persona）两个工具（D12/S11）：只按**执行上下文真实 sessionId** 的绑定读，
          * 不接受任何 session/角色 id 入参（越权面在结构上不存在）。

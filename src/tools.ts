@@ -5,7 +5,7 @@
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { DatabaseSync } from 'node:sqlite'
-import { addTaskMemory, assertValidFileLink, createDraft, getDailyPlan, getDeferredDraftForTask, getDictionary, getDraft, getIdea, getIdeaCluster, getPendingDailyPlanDraft, getPendingDraftForSession, getPendingDraftForTask, getPendingKnowledgeDraft, getPendingReportDraft, getTask, listActiveDictionaryCodes, listTaskEvents, listTaskSessions, listTasks, localDateString, setTaskProgress, submitCompletionDraft, taskIdProblem, updateDraft, updateTask } from './db/repo.js'
+import { addTaskMemory, assertValidFileLink, countProjectTasks, createDraft, findProjectByName, getProject, listProjects, getDailyPlan, getDeferredDraftForTask, getDictionary, getDraft, getIdea, getIdeaCluster, getPendingDailyPlanDraft, getPendingDraftForSession, getPendingDraftForTask, getPendingKnowledgeDraft, getPendingReportDraft, getTask, listActiveDictionaryCodes, listTaskEvents, listTaskSessions, listTasks, localDateString, setTaskProgress, submitCompletionDraft, taskIdProblem, updateDraft, updateTask } from './db/repo.js'
 import { DEFAULT_PLAN_MINUTES, checkPlanMinutes, resolveDefaultPlanMinutes } from './shared/dailyPlanPolicy.js'
 import {
   PERSONA_BODY_MAX_CHARS,
@@ -104,6 +104,34 @@ function str(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
 
+/**
+ * 把"项目名"解析成项目 id（本 fork 新增）。
+ *
+ * 为什么按名字而不是 id：用户的输入是"把这条放到 XX 项目里"，AI 手上只有名字；
+ * 让 AI 先查一遍 id 再传，等于多一次往返、也多一个"查错项目"的机会。
+ *
+ * 口径：
+ * - 没传 / 空串 / `收集箱` → `null`（= 不属于任何项目）；
+ * - 传了但查不到 → **报错并列出可用项目**，绝不静默落成收集箱
+ *   （静默改写是用户最难发现的偏差，本文件其余处同一口径）。
+ */
+function resolveProjectRef(
+  db: DatabaseSync,
+  value: unknown,
+): { projectId: string | null; label: string } | { error: string } {
+  const raw = str(value)
+  if (raw === undefined || raw === '收集箱' || raw === 'inbox') return { projectId: null, label: '收集箱' }
+  const project = findProjectByName(db, raw.trim())
+  if (project === undefined) {
+    const names = listProjects(db).map((item) => item.name)
+    return {
+      error: `错误：项目不存在：${raw}。当前可用项目：${names.length === 0 ? '(还没有项目)' : names.join(' / ')}。`
+        + '请让用户先在「任务」页的「＋ 项目」里建好，或用 project="" 落到收集箱。',
+    }
+  }
+  return { projectId: project.id, label: project.name }
+}
+
 /** 常见同义写法 → 合法 code（只在**显式给值**且该值不合法时尝试，失败就报错）。 */
 const TYPE_ALIASES: Record<string, string> = {
   training: 'training', learning: 'training', learn: 'training', study: 'training',
@@ -164,6 +192,7 @@ export function submitTaskTool(db: DatabaseSync) {
       ai_policy_code: { type: 'string', description: 'AI 策略 code；V1 只允许 none / consult，默认 consult' },
       reminder_offset_minutes: { type: 'number', description: '截止前多少分钟提醒；缺省按任务类型默认' },
       parent_id: { type: 'string', description: '父任务 id（子任务场景）' },
+      project: { type: 'string', description: '所属项目**名称**（可选，按名字精确匹配）；留空 = 收集箱。查不到会报错并列出可用项目，不要自己编名字' },
       workspace_path: { type: 'string', description: '任务 AI 会话使用的具体工作区路径；用户在澄清会话中指定，或留空使用默认工作区' },
       subtasks: { type: 'json', description: '可选：用户明确要求拆解时的简版子任务数组；每项 type_code/priority_code 缺省继承父任务。**type_code 必须是封闭枚举里的值**，写错会被当场拒绝（不再静默丢件）' },
       extra: { type: 'json', description: '附加信息：原始输入、澄清问答摘要等' },
@@ -221,8 +250,15 @@ export function submitTaskTool(db: DatabaseSync) {
         const invalid = validateTaskItems(db, subtasks, { required: false })
         if (invalid !== undefined) return invalid
       }
+      /**
+       * 项目（本 fork 新增）：按名字解析。子任务不单独传 —— 它跟着父任务走，
+       * 这是库里的一处不变量（跨项目的子任务在仓储层会被拒），所以这里也不给子任务开放。
+       */
+      const projectRef = resolveProjectRef(db, args.project)
+      if ('error' in projectRef) return projectRef.error
       const payload: Record<string, unknown> = {
         title,
+        projectId: projectRef.projectId,
         /**
          * 预分配任务 id（可选）。与 `confirmTaskDraft` 的读取口径一致：
          * 传了就用它落库，于是任务 id 与客户端已建好的任务资料夹同名。
@@ -279,6 +315,7 @@ export function submitTaskTool(db: DatabaseSync) {
         `priority=${priorityCode}`,
         `status=${statusCode}`,
         `ai_policy=${aiPolicyCode}`,
+        `project=${projectRef.label}`,
       ].join(' · ')
       /**
        * ⚠️ **同名任务提醒**（2026-09-13 重复建单事故的工具侧防线）。
@@ -778,6 +815,7 @@ export function updateTaskTool(db: DatabaseSync) {
       status_code: { type: 'string', description: '状态 code' },
       due_at: { type: 'string', description: 'ISO8601 截止时间' },
       ai_policy_code: { type: 'string', description: 'AI 策略 code' },
+      project: { type: 'string', description: '改项目：项目**名称**（精确匹配）；传 "inbox"/"收集箱"/空串 = 移到收集箱。查不到会报错并列出可用项目' },
       parent_id: { type: 'string', description: '改父任务：新父任务 id；移到顶层传 "none"（顶层）。与 parent_title 二选一' },
       parent_title: { type: 'string', description: '改父任务：用父任务标题指定（仅在活跃任务里精确匹配，重名会让用户确认）；与 parent_id 二选一' },
     },
@@ -805,6 +843,17 @@ export function updateTaskTool(db: DatabaseSync) {
       if (str(args.due_at) !== undefined) patch.dueAt = str(args.due_at)
       const aiPolicy = optionalCode(db, 'ai_policy', args.ai_policy_code, 'ai_policy_code')
       if (aiPolicy !== undefined) patch.aiPolicyCode = aiPolicy
+      // 改项目（本 fork 新增）：子任务不能单独换项目（必须跟父任务同项目），先挡住。
+      let projectNote = ''
+      if (args.project !== undefined) {
+        if (task.parentId !== null) {
+          return '错误：子任务的项目跟随父任务，不能单独改。请改父任务的项目（会连子任务一起改），或把这条任务移到目标项目的顶层任务下。'
+        }
+        const projectRef = resolveProjectRef(db, args.project)
+        if ('error' in projectRef) return projectRef.error
+        patch.projectId = projectRef.projectId
+        projectNote = `，项目改为「${projectRef.label}」`
+      }
       // 改父任务：先解析（id / 标题），存在性、归档与防环校验由仓储层统一兜底。
       let reparentNote = ''
       if (args.parent_id !== undefined || args.parent_title !== undefined) {
@@ -820,7 +869,41 @@ export function updateTaskTool(db: DatabaseSync) {
         // 守卫抛的是给用户看的中文原因（挂到自己身上 / 会形成环 / 父任务不存在…），原样回给 AI。
         return `错误：${error instanceof Error ? error.message : String(error)}`
       }
-      return `已更新任务「${task.title}」：${Object.keys(patch).join('、')}${reparentNote}`
+      return `已更新任务「${task.title}」：${Object.keys(patch).join('、')}${reparentNote}${projectNote}`
+    },
+  })
+}
+
+/**
+ * 项目列表工具（本 fork 新增）。
+ *
+ * 为什么需要它：任务现在能挂在项目下，AI 在"把这条任务放到 X 项目"时需要先知道有哪些项目、
+ * 项目名精确怎么写。没有这个工具，AI 只能猜名字，猜错就被 `resolveProjectRef` 拒绝（来回拉扯）。
+ * **只读**：建/改/删项目是人的事（界面里的「＋ 项目」），AI 不越界。
+ */
+export function listProjectsTool(db: DatabaseSync) {
+  return defineTool({
+    name: 'workbench_list_projects',
+    description:
+      '个人工作台项目列表工具：列出全部项目、各自任务数与收集箱大小。'
+      + '把任务放进项目前先用它确认项目名（名要精确匹配）。只读，不建项目。',
+    parameters: {},
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value: string) => text(value),
+    },
+    async execute() {
+      const projects = listProjects(db)
+      const inbox = listTasks(db).filter((task) => (task.projectId === null || task.projectId === undefined) && task.parentId === null).length
+      if (projects.length === 0) {
+        return `还没有项目（收集箱里有 ${inbox} 条顶层任务）。用户可以在「任务」页点「＋ 项目」新建；不指定项目的任务会落到收集箱。`
+      }
+      const lines = projects.map((project, index) => {
+        const total = countProjectTasks(db, project.id)
+        const desc = project.description === '' ? '' : `：${project.description}`
+        return `${index + 1}. ${project.name}（id=${project.id}，任务 ${total} 条）${desc}`
+      })
+      return ['当前项目（按界面顺序）：', ...lines, `收集箱（未归属项目）：${inbox} 条顶层任务`].join('\n')
     },
   })
 }

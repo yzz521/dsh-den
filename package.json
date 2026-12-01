@@ -1,14 +1,14 @@
 {
-  "name": "@dely0/dsh-personal-workbench",
-  "version": "1.18.0-fork.1",
-  "description": "DSH 个人工作台：日历 + 层级任务 + AI 澄清/拆解/执行/复盘 + AI 智能排序/日报周报 + 桌面提醒（本仓库是 yzz 的二开 fork：新增「项目」层）",
+  "name": "dsh-den",
+  "version": "1.18.0",
+  "description": "DSH 个人工作台（二开 fork）：日历 + 层级任务 + 项目层 + AI 澄清/拆解/执行/复盘 + 智能排序/日报周报 + 桌面提醒。基于 Dely0/dsh-personal-workbench 1.17.2，MIT。",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Dely0/dsh-personal-workbench.git"
+    "url": "git+https://github.com/yzz521/dsh-den.git"
   },
-  "homepage": "https://github.com/Dely0/dsh-personal-workbench#readme",
+  "homepage": "https://github.com/yzz521/dsh-den#readme",
   "bugs": {
-    "url": "https://github.com/Dely0/dsh-personal-workbench/issues"
+    "url": "https://github.com/yzz521/dsh-den/issues"
   },
   "type": "module",
   "main": "./lib/index.js",
@@ -34,7 +34,8 @@
     "LICENSE-novotnyllc-dotnet-artisan",
     "LICENSE-K-Dense-scientific-agents",
     "THIRD_PARTY_NOTICES.md",
-    "screenshot"
+    "screenshot",
+    "NOTICE-fork.md"
   ],
   "license": "MIT",
   "private": false,
@@ -103,7 +104,10 @@
     "task-management",
     "calendar",
     "ai-agent",
-    "plugin"
+    "plugin",
+    "dsh-plugin",
+    "personal-workbench",
+    "project-management"
   ],
   "author": "Du Penglai"
 }

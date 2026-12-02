@@ -27,6 +27,8 @@ export interface TaskLike {
   statusCode: string
   priorityCode: string
   typeCode: string
+  /** 标签也参与关键词搜索（用户按标签找任务）。 */
+  tags?: readonly string[]
   dueAt: string | null
   /** 动态有效截止时间：未设置 own dueAt 时由后端继承最近祖先的 dueAt。 */
   effectiveDueAt?: string | null
@@ -42,7 +44,7 @@ export interface TaskTreeNode<T> {
 export function matchesTaskFilter(task: TaskLike, filter: TaskFilterState): boolean {
   const keyword = filter.keyword.trim().toLowerCase()
   if (keyword !== '') {
-    const haystack = `${task.title}\n${task.description ?? ''}`.toLowerCase()
+    const haystack = `${task.title}\n${task.description ?? ''}\n${(task.tags ?? []).join(' ')}`.toLowerCase()
     if (!haystack.includes(keyword)) return false
   }
   if (filter.statusCodes.length > 0 && !filter.statusCodes.includes(task.statusCode)) return false

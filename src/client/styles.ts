@@ -744,11 +744,11 @@ ${panelContainerCss({ view: VIEW_ATTR, official: OFFICIAL_ATTR, active: ACTIVE_A
    - 令牌一律映射回宿主 --dsw-alias-*，浅色/深色跟随外壳，不引入自有配色；
    - 边框保持"中档"强度（≈宿主 --dsw-alias-border-l1 的中灰口径）：这是用户
      明确要求的可读性底线，白卡叠白底必须能看出模块边界，不允许再调淡；
-   - 唯一强调色用深墨绿（--wb-accent），取代原先到处混用的蓝色；
+   - 唯一强调色用低饱和古铜（--wb-accent），取代原先到处混用的蓝绿；
    - 字号收敛为三档，分割线统一 1px 发丝，卡片圆角 12px + 轻阴影。
    =========================================================================== */
 [data-dsh-personal-workbench-view] {
-  --wb-accent: color-mix(in srgb, #2E9B7B 62%, #14493A);
+  --wb-accent: light-dark(#8f5f3e, #c79b74);
   --wb-accent-soft: color-mix(in srgb, var(--wb-accent) 12%, transparent);
   --wb-accent-line: color-mix(in srgb, var(--wb-accent) 38%, transparent);
   --wb-ink-1: var(--dsw-alias-label-primary, #eee);
@@ -791,7 +791,7 @@ ${panelContainerCss({ view: VIEW_ATTR, official: OFFICIAL_ATTR, active: ACTIVE_A
 }
 [data-dsh-personal-workbench-view] .wb-btn:hover { background: color-mix(in srgb, var(--wb-ink-1) 6%, transparent); }
 [data-dsh-personal-workbench-view] .wb-btn.primary {
-  background: var(--wb-accent); border-color: transparent; color: #fff;
+  background: var(--wb-accent); border-color: transparent; color: light-dark(#fff, #1b1b19);
 }
 [data-dsh-personal-workbench-view] .wb-btn.primary:hover { background: color-mix(in srgb, var(--wb-accent) 88%, #000); }
 [data-dsh-personal-workbench-view] .wb-h > .wb-btn:not(.primary) { border-color: transparent; background: transparent; }
@@ -1276,4 +1276,109 @@ ${panelContainerCss({ view: VIEW_ATTR, official: OFFICIAL_ATTR, active: ACTIVE_A
  * 没有被继承到我们的节点（Modal portal 到 body、面板跨出主题子树），
  * 也只会跟随明暗，而不会退化成一片深黑。
  */
-export const WORKBENCH_CSS = `${tokenLayerCss()}\n${toWorkbenchTokens(RAW_CSS)}`
+export const WORKBENCH_CSS = `${tokenLayerCss()}\n${toWorkbenchTokens(RAW_CSS)}
+/* ---------------- 任务标签（2026-12 新增） ----------------
+   标签是"弱信息"：不抢标题、不用色块；选中/焦点才用主色描边。 */
+.wb-tag-input { position:relative; display:flex; flex-direction:column; gap:4px; width:100%; }
+.wb-tag-input-box { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-height:34px; padding:5px 7px;
+  border:1px solid var(--wb-line); border-radius:6px; background:var(--wb-surface); transition:border-color .15s, box-shadow .15s; }
+.wb-tag-input-box:focus-within { border-color:var(--wb-accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--wb-accent) 14%, transparent); }
+.wb-tag-input.disabled .wb-tag-input-box { opacity:.55; }
+.wb-tag-input-box > input { flex:1 1 90px; min-width:80px; border:0; outline:0; background:transparent; padding:2px 2px;
+  font:inherit; font-size:12px; color:inherit; }
+.wb-tag-chip { display:inline-flex; align-items:center; gap:3px; padding:2px 5px 2px 7px; border-radius:4px;
+  background:var(--wb-sunk); color:var(--wb-ink-2); font-size:11px; line-height:16px; white-space:nowrap; }
+.wb-tag-chip-x { border:0; background:transparent; padding:0 1px; color:var(--wb-ink-3); font-size:13px; line-height:1;
+  cursor:pointer; border-radius:3px; }
+.wb-tag-chip-x:hover { color:var(--wb-p0); background:color-mix(in srgb, var(--wb-p0) 9%, transparent); }
+.wb-tag-menu { position:absolute; z-index:40; top:calc(100% + 4px); left:0; right:0; max-height:196px; overflow:auto;
+  padding:4px; border:1px solid var(--wb-line); border-radius:7px; background:var(--wb-surface); box-shadow:0 12px 30px rgba(20,20,16,.12); }
+.wb-tag-menu-title { padding:4px 7px 5px; font-size:10px; letter-spacing:.08em; color:var(--wb-ink-3); }
+.wb-tag-option { display:flex; width:100%; align-items:center; justify-content:space-between; gap:10px; padding:6px 8px;
+  border:0; border-radius:4px; background:transparent; color:var(--wb-ink-1); font:inherit; font-size:12px; text-align:left; cursor:pointer; }
+.wb-tag-option:hover, .wb-tag-option:focus-visible { background:var(--wb-sunk); outline:none; }
+.wb-tag-option-hint { font-size:10px; color:var(--wb-ink-3); }
+.wb-tag-error { font-size:11px; color:var(--wb-p0); }
+.wb-row-tags { display:inline-flex; align-items:center; gap:4px; margin-left:7px; vertical-align:1px; max-width:46%; overflow:hidden; }
+.wb-row-tag { padding:0 4px; border-radius:3px; background:var(--wb-sunk); color:var(--wb-ink-3); font-size:10px; line-height:15px; white-space:nowrap; }
+.wb-detail-tags { margin:2px 0 10px; max-width:100%; }
+
+/* ---------------- 三栏外壳（2026-12 第一阶段） ----------------
+   左栏导航/项目，中栏列表，右栏详情。栏间只用一条细线，不再套卡片。 */
+.wb-app { display:flex; flex-direction:row; height:100%; min-height:0; overflow:hidden; }
+.wb-stage { display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; }
+.wb-draft-problems { grid-column:1 / -1; }
+.wb-rail { display:flex; flex-direction:column; flex:0 0 228px; width:228px; min-height:0; padding:18px 13px 12px;
+  background:color-mix(in srgb, var(--wb-surface) 96%, var(--wb-ink-1) 4%);
+  border-right:1px solid var(--wb-line); }
+.wb-rail-brand { display:flex; align-items:center; gap:8px; padding:2px 8px 20px; color:var(--wb-ink-1);
+  font-size:14px; font-weight:650; letter-spacing:.01em; white-space:nowrap; }
+.wb-rail-brand svg { color:var(--wb-accent); flex:none; }
+.wb-rail-nav { display:flex; flex-direction:column; gap:2px; }
+.wb-rail-item { display:flex; align-items:center; gap:9px; width:100%; height:32px; padding:0 9px;
+  border:0; border-radius:6px; background:transparent; color:var(--wb-ink-2); font:inherit; font-size:12.5px;
+  font-weight:500; text-align:left; cursor:pointer; white-space:nowrap; }
+.wb-rail-item svg { flex:none; color:var(--wb-ink-3); }
+.wb-rail-item:hover { background:color-mix(in srgb, var(--wb-ink-1) 5%, transparent); color:var(--wb-ink-1); }
+.wb-rail-item.on { background:var(--wb-surface); color:var(--wb-ink-1); font-weight:600;
+  box-shadow:0 1px 2px rgba(0,0,0,.04); }
+.wb-rail-item.on svg { color:var(--wb-accent); }
+.wb-rail-projects { display:flex; flex-direction:column; gap:1px; margin-top:22px; min-height:0; overflow:auto; }
+.wb-rail-label { display:flex; align-items:center; justify-content:space-between; padding:0 8px 6px;
+  color:var(--wb-ink-3); font-size:10px; font-weight:600; letter-spacing:.1em; }
+.wb-rail-add { display:grid; place-items:center; width:20px; height:20px; border:0; border-radius:4px;
+  background:transparent; color:var(--wb-ink-3); cursor:pointer; }
+.wb-rail-add:hover { background:color-mix(in srgb, var(--wb-ink-1) 7%, transparent); color:var(--wb-ink-1); }
+.wb-rail-project { display:flex; align-items:center; gap:8px; width:100%; height:28px; padding:0 9px;
+  border:0; border-radius:6px; background:transparent; color:var(--wb-ink-2); font:inherit; font-size:12px;
+  text-align:left; cursor:pointer; }
+.wb-rail-project svg { flex:none; color:var(--wb-ink-3); }
+.wb-rail-project:hover { background:color-mix(in srgb, var(--wb-ink-1) 5%, transparent); color:var(--wb-ink-1); }
+.wb-rail-project.on { background:color-mix(in srgb, var(--wb-accent) 9%, transparent); color:var(--wb-ink-1); }
+.wb-rail-project.on svg { color:var(--wb-accent); }
+.wb-rail-project-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wb-rail-count { flex:none; color:var(--wb-ink-3); font-size:10.5px; font-variant-numeric:tabular-nums; }
+.wb-rail-project.on .wb-rail-count { color:var(--wb-accent); }
+.wb-rail-foot { margin-top:auto; padding-top:12px; border-top:1px solid var(--wb-line-soft); }
+
+[data-dsh-personal-workbench-view] .wb-h { display:flex; align-items:flex-end; justify-content:space-between; gap:16px;
+  flex:none; padding:22px 24px 13px; border-bottom:0; background:transparent; }
+.wb-page-head { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.wb-eyebrow { color:var(--wb-ink-3); font-size:9.5px; font-weight:650; letter-spacing:.17em; }
+.wb-page-title { margin:0; color:var(--wb-ink-1); font-size:26px; line-height:1.05; font-weight:600; letter-spacing:-.015em; }
+.wb-head-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; justify-content:flex-end; }
+.wb-head-actions .wb-btn:not(.primary) { border-color:transparent; background:transparent; }
+.wb-head-actions .wb-btn:not(.primary):hover { background:color-mix(in srgb, var(--wb-ink-1) 6%, transparent); }
+
+[data-dsh-personal-workbench-view] .wb-body { display:grid; grid-template-columns:minmax(0,1fr) 360px;
+  flex:1; min-height:0; }
+[data-dsh-personal-workbench-view] .wb-nav { flex:none; min-width:0; overflow:auto; padding:0 24px 18px;
+  border-right:0; box-sizing:border-box; }
+[data-dsh-personal-workbench-view] .wb-detail { min-width:0; overflow:auto; padding:14px 20px 28px;
+  border-left:1px solid var(--wb-line); box-sizing:border-box; }
+[data-dsh-personal-workbench-view] .wb-detail > .wb-card { border:0; border-radius:0; background:transparent;
+  padding:0; box-shadow:none; }
+
+@media (max-width: 1240px) {
+  .wb-rail { flex-basis:196px; width:196px; }
+  [data-dsh-personal-workbench-view] .wb-body { grid-template-columns:minmax(0,1fr) 336px; }
+  [data-dsh-personal-workbench-view] .wb-h { padding:20px 20px 12px; }
+}
+@media (max-width: 1040px) {
+  .wb-rail { flex-basis:64px; width:64px; padding:16px 9px 12px; }
+  .wb-rail-brand { padding:2px 0 16px; justify-content:center; }
+  .wb-rail-brand span, .wb-rail-item span, .wb-rail-projects, .wb-rail-label { display:none; }
+  .wb-rail-item { justify-content:center; height:34px; padding:0; }
+  [data-dsh-personal-workbench-view] .wb-body { grid-template-columns:minmax(0,1fr) 320px; }
+  [data-dsh-personal-workbench-view] .wb-nav { padding:0 18px 16px; }
+  [data-dsh-personal-workbench-view] .wb-h { padding:16px 18px 10px; }
+  .wb-page-title { font-size:23px; }
+}
+@media (max-width: 820px) {
+  [data-dsh-personal-workbench-view] .wb-body {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(220px,42%);
+  }
+  [data-dsh-personal-workbench-view] .wb-detail { border-left:0; border-top:1px solid var(--wb-line); }
+  .wb-rail { flex-basis:56px; width:56px; }
+}
+`

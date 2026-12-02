@@ -8,6 +8,7 @@
  * 解构名与入口里的局部名逐个一致（不把 `selected` 改写成 `data.selected`，
  * 既有判据锚的就是这些原文）。
  */
+import { useMemo } from 'react'
 import type { WorkbenchAssembly } from './assembly.js'
 import { Icon } from '../components/Icon.js'
 import { LocalDocModal } from '../components/LocalDocModal.js'
@@ -20,12 +21,14 @@ import { draftKindLabel, fmtTime } from '../format.js'
 import { MAX_QUICK_DOCUMENTS, MAX_QUICK_IMAGES, isQuickImageDraft } from '../quickAttachments.js'
 import { quickWorkspaceSourceLabel, shouldRememberQuickWorkspace } from '../quickWorkspaceDefault.js'
 import { TaskCreateModal, TaskEditModal } from '../views/TaskFormModal.js'
+import { collectTagCounts } from '../tagSuggestions.js'
 import { ALL } from '../components/TabBar.js'
 import { INBOX } from '../hooks/useTaskListModel.js'
 import { useI18n } from '../i18n.js'
 
 export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
   const { t } = useI18n()
+  const tagSuggestions = useMemo(() => collectTagCounts(props.data.tasks).map((entry) => entry.tag), [props.data.tasks])
   const { modelModalityTable, quickModelSelection, quickPersona, selectedSkills, skillCatalog, skillProblem, skillsAvailable, skillsLoading } = props.ai
   const { loadSkills, setModelModalityTable, setQuickModelSelection, setQuickPersona, startAISession, toggleSkill } = props.ai.actions
   const { busy } = props.busyApi
@@ -277,6 +280,7 @@ export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
           const filter = props.taskList.projectFilter
           return filter === ALL || filter === INBOX ? '' : filter
         })()}
+        tagSuggestions={tagSuggestions}
         busy={busy}
       />
 
@@ -294,6 +298,7 @@ export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
           onBrowseWorkspace={() => openDirPicker('edit')}
           busy={busy}
           reparentCandidates={reparentCandidates}
+          tagSuggestions={tagSuggestions}
         />
       )}
       {pendingOpen && (

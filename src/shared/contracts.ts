@@ -43,6 +43,8 @@ export interface PublicTask {
   allDay: boolean
   estimatedMinutes: number | null
   source: string
+  /** 任务标签（迁移 21）；服务端已归一化，可能为空数组。 */
+  tags: string[]
   workspacePath: string | null
   /** 动态有效工作区（自身为空时继承最近祖先） */
   effectiveWorkspacePath: string | null

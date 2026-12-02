@@ -15,6 +15,7 @@ import {
   ensureRecurringInstances, getDailyPlan, getDictionary, getTask, listTasks, localDateString,
   type ReportPeriodCode, type TaskInput,
 } from '../../db/repo.js'
+import { normalizeTags } from '../../shared/tags.js'
 
 export { isLoopbackRequest, readJsonBody, writeJson } from '../http.js'
 
@@ -208,6 +209,11 @@ export function taskInputFromBody(body: Record<string, unknown>): TaskInput {
     allDay: body.allDay === true,
     estimatedMinutes: clampEstimateForStorage(body.estimatedMinutes),
     source: str('source'),
+    tags: body.tags === undefined ? undefined : (() => {
+      const checked = normalizeTags(body.tags)
+      if (!checked.ok) throw new Error(checked.error)
+      return checked.tags
+    })(),
     parentId: body.parentId === null ? null : str('parentId'),
     // 项目（本 fork 新增）：`null`/缺省都落到"收集箱"或"继承父任务"，由 repo 层判定。
     projectId: body.projectId === null ? null : str('projectId'),

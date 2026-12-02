@@ -10,6 +10,7 @@ import { parseTask, effectiveDueAtForTask, effectiveWorkspacePathForTask, append
 import { listDictionaries } from './dictionaries.js'
 import { nowIso, type TaskInput, type TaskPatch, type TaskRow } from '../repo.js'
 import { assertProjectUsable } from './projects.js'
+import { normalizeTags } from '../../shared/tags.js'
 
 
 /**
@@ -99,6 +100,8 @@ export function createTask(db: DatabaseSync, input: TaskInput, actor = 'user', a
   }
   const id = explicitId !== '' ? explicitId : randomUUID()
   const parentId = input.parentId ?? null
+  const tags = normalizeTags(input.tags ?? [])
+  if (!tags.ok) throw new Error(tags.error)
   const projectId = resolveCreateProjectId(db, parentId, input.projectId)
   const task: TaskRow = {
     id,
@@ -115,6 +118,7 @@ export function createTask(db: DatabaseSync, input: TaskInput, actor = 'user', a
     allDay: input.allDay ? 1 : 0,
     estimatedMinutes: input.estimatedMinutes ?? null,
     source: input.source ?? 'manual',
+    tags: tags.tags,
     workspacePath: input.workspacePath ?? null,
     effectiveWorkspacePath: null,
     progressPercent: 0,
@@ -134,14 +138,14 @@ export function createTask(db: DatabaseSync, input: TaskInput, actor = 'user', a
   db.prepare(`
     INSERT INTO tasks
       (id, parent_id, project_id, title, description, type_code, status_code, priority_code,
-       ai_policy_code, due_at, all_day, estimated_minutes, source, workspace_path, progress_percent, archived, extra,
+       ai_policy_code, due_at, all_day, estimated_minutes, source, tags, workspace_path, progress_percent, archived, extra,
        recurrence_code, recurrence_rule, recurrence_master_id, recurrence_last_generated,
        created_at, updated_at, completed_at, cancelled_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     task.id, task.parentId, task.projectId, task.title, task.description, task.typeCode,
     task.statusCode, task.priorityCode, task.aiPolicyCode, task.dueAt, task.allDay,
-    task.estimatedMinutes, task.source, task.workspacePath, task.progressPercent, JSON.stringify(task.extra),
+    task.estimatedMinutes, task.source, JSON.stringify(task.tags), task.workspacePath, task.progressPercent, JSON.stringify(task.extra),
     task.recurrenceCode, JSON.stringify(task.recurrenceRule), task.recurrenceMasterId, task.recurrenceLastGenerated,
     task.createdAt, task.updatedAt, task.completedAt, task.cancelledAt,
   )
@@ -234,6 +238,9 @@ export function updateTask(db: DatabaseSync, id: string, patch: TaskPatch, actor
       throw new Error('子任务必须与父任务在同一个项目里；要换项目请把任务移到目标项目的顶层任务下（或改父任务的项目）。')
     }
   }
+  const checkedTags = patch.tags === undefined ? null : normalizeTags(patch.tags)
+  if (checkedTags !== null && !checkedTags.ok) throw new Error(checkedTags.error)
+  const tags = checkedTags === null ? before.tags : checkedTags.tags
   const next: TaskRow = {
     ...before,
     parentId,
@@ -247,6 +254,7 @@ export function updateTask(db: DatabaseSync, id: string, patch: TaskPatch, actor
     dueAt: patch.dueAt === undefined ? before.dueAt : patch.dueAt,
     allDay: patch.allDay === undefined ? before.allDay : patch.allDay ? 1 : 0,
     estimatedMinutes: patch.estimatedMinutes === undefined ? before.estimatedMinutes : patch.estimatedMinutes,
+    tags,
     archived: patch.archived === undefined ? before.archived : patch.archived ? 1 : 0,
     workspacePath: patch.workspacePath === undefined ? before.workspacePath : patch.workspacePath,
     progressPercent: patch.progressPercent === undefined ? before.progressPercent : patch.progressPercent,
@@ -262,14 +270,14 @@ export function updateTask(db: DatabaseSync, id: string, patch: TaskPatch, actor
   db.prepare(`
     UPDATE tasks SET
       title = ?, description = ?, type_code = ?, status_code = ?, priority_code = ?,
-      ai_policy_code = ?, due_at = ?, all_day = ?, estimated_minutes = ?, archived = ?,
+      ai_policy_code = ?, due_at = ?, all_day = ?, estimated_minutes = ?, tags = ?, archived = ?,
       workspace_path = ?, parent_id = ?, project_id = ?, extra = ?, recurrence_code = ?, recurrence_rule = ?,
       progress_percent = ?,
       updated_at = ?, completed_at = ?, cancelled_at = ?
     WHERE id = ?
   `).run(
     next.title, next.description, next.typeCode, next.statusCode, next.priorityCode,
-    next.aiPolicyCode, next.dueAt, next.allDay, next.estimatedMinutes, next.archived,
+    next.aiPolicyCode, next.dueAt, next.allDay, next.estimatedMinutes, JSON.stringify(next.tags), next.archived,
     next.workspacePath, next.parentId, next.projectId, JSON.stringify(next.extra), next.recurrenceCode, JSON.stringify(next.recurrenceRule),
     next.progressPercent,
     next.updatedAt, next.completedAt, next.cancelledAt, id,

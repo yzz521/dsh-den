@@ -54,6 +54,8 @@ export interface TaskInput {
   allDay?: boolean
   estimatedMinutes?: number | null
   source?: string
+  /** 任务标签（迁移 21）。由 shared/tags.ts 归一化；缺省为空。 */
+  tags?: string[]
   parentId?: string | null
   /**
    * 所属项目。**缺省 = 继承父任务的 project_id**（子任务跟着顶层走）；
@@ -83,6 +85,8 @@ export interface TaskPatch {
   dueAt?: string | null
   allDay?: boolean
   estimatedMinutes?: number | null
+  /** 任务标签：undefined = 不变；数组 = 整体替换（归一化在仓储层）。 */
+  tags?: string[]
   archived?: boolean
   workspacePath?: string | null
   /**
@@ -119,6 +123,8 @@ export interface TaskRow {
   allDay: number
   estimatedMinutes: number | null
   source: string
+  /** 任务标签（迁移 21 起；旧行为空数组）。 */
+  tags: string[]
   workspacePath: string | null
   /** 动态有效工作区：优先自身 workspacePath，未设置时向上继承最近一个已设工作区的祖先。 */
   effectiveWorkspacePath: string | null

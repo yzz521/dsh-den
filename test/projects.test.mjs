@@ -26,7 +26,7 @@ test('迁移 20：存量任务落收集箱，新表就位', () => {
   try {
     seedDictionaries(db)
     migrate(db)
-    assert.equal(SCHEMA_VERSION, 20)
+    assert.equal(SCHEMA_VERSION, 21)
     // 旧任务（迁移前就存在、没有 project_id）一律 project_id IS NULL = 收集箱。
     const legacy = createTask(db, { title: '旧任务', typeCode: 'personal', priorityCode: 'p2' })
     const row = db.prepare('SELECT project_id FROM tasks WHERE id = ?').get(legacy.id)

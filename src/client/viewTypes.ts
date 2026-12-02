@@ -44,6 +44,8 @@ export interface Task {
   allDay: boolean
   estimatedMinutes: number | null
   source: string
+  /** 任务标签（旧服务端不下发时按空数组处理）。 */
+  tags?: string[]
   workspacePath: string | null
   effectiveWorkspacePath: string | null
   /** 显式进度 0–99（`100` 不落库，见 `shared/taskProgress.ts`）。旧服务端不下发时为 undefined。 */

@@ -16,6 +16,7 @@ import {
 import { loadSessionPersona, readSessionPersonaResource, type PersonaRootOptions } from './personas/binding.js'
 import { KNOWLEDGE_DRAFT_SESSION_CONSTRAINT, knowledgeDraftWriteMessage, planKnowledgeDraftWrite, withKnowledgeDraftHistory } from './shared/knowledgeDraftOverwrite.js'
 import { checkWorkspacePath } from './workspace-check.js'
+import { normalizeTags } from './shared/tags.js'
 
 function text(value: string): ContentBlock[] {
   return [{ type: 'text', text: value }]
@@ -189,6 +190,7 @@ export function submitTaskTool(db: DatabaseSync) {
       due_at: { type: 'string', description: '截止时间 ISO8601 带时区；全天任务用当天 00:00' },
       all_day: { type: 'boolean', description: '是否全天任务，默认 false' },
       estimated_minutes: { type: 'number', description: '预计耗时（分钟）' },
+      tags: { type: 'json', description: '标签数组（可复用已有标签；每个 ≤20 字，最多 20 个）。例如 ["客户","结算"]' },
       ai_policy_code: { type: 'string', description: 'AI 策略 code；V1 只允许 none / consult，默认 consult' },
       reminder_offset_minutes: { type: 'number', description: '截止前多少分钟提醒；缺省按任务类型默认' },
       parent_id: { type: 'string', description: '父任务 id（子任务场景）' },
@@ -216,6 +218,8 @@ export function submitTaskTool(db: DatabaseSync) {
       } catch (error) {
         return `错误：${error instanceof Error ? error.message : String(error)}`
       }
+      const tagsCheck = normalizeTags(args.tags)
+      if (!tagsCheck.ok) return `错误：${tagsCheck.error}`
       const priorityCode = normalizeCode(db, 'priority', args.priority_code ?? 'p2', 'p2')
       const statusCode = normalizeCode(db, 'status', args.status_code ?? 'todo', 'todo')
       if (statusCode === 'done' || statusCode === 'cancelled') return '错误：澄清草稿不能直接创建为已完成/已取消任务，请使用待办类状态，完成请走执行验收流程。'
@@ -271,6 +275,7 @@ export function submitTaskTool(db: DatabaseSync) {
         dueAt,
         allDay: args.all_day === true,
         estimatedMinutes: typeof args.estimated_minutes === 'number' ? args.estimated_minutes : null,
+        tags: tagsCheck.tags,
         aiPolicyCode,
         reminderOffsetMinutes: reminderOffset ?? null,
         parentId: str(args.parent_id) ?? null,
@@ -315,6 +320,7 @@ export function submitTaskTool(db: DatabaseSync) {
         `priority=${priorityCode}`,
         `status=${statusCode}`,
         `ai_policy=${aiPolicyCode}`,
+        `tags=${tagsCheck.tags.join('/') || '（无）'}`,
         `project=${projectRef.label}`,
       ].join(' · ')
       /**
@@ -815,6 +821,7 @@ export function updateTaskTool(db: DatabaseSync) {
       status_code: { type: 'string', description: '状态 code' },
       due_at: { type: 'string', description: 'ISO8601 截止时间' },
       ai_policy_code: { type: 'string', description: 'AI 策略 code' },
+      tags: { type: 'json', description: '整体替换标签（字符串数组）；传 [] 清空' },
       project: { type: 'string', description: '改项目：项目**名称**（精确匹配）；传 "inbox"/"收集箱"/空串 = 移到收集箱。查不到会报错并列出可用项目' },
       parent_id: { type: 'string', description: '改父任务：新父任务 id；移到顶层传 "none"（顶层）。与 parent_title 二选一' },
       parent_title: { type: 'string', description: '改父任务：用父任务标题指定（仅在活跃任务里精确匹配，重名会让用户确认）；与 parent_id 二选一' },
@@ -841,6 +848,11 @@ export function updateTaskTool(db: DatabaseSync) {
       if (statusCode === 'done' || statusCode === 'cancelled') return '错误：AI 不能直接把任务标记为已完成/已取消；完成请由执行会话调用 workbench_request_completion，取消请在界面操作。'
       if (statusCode !== undefined) patch.statusCode = statusCode
       if (str(args.due_at) !== undefined) patch.dueAt = str(args.due_at)
+      if (args.tags !== undefined) {
+        const checked = normalizeTags(args.tags)
+        if (!checked.ok) return `错误：${checked.error}`
+        patch.tags = checked.tags
+      }
       const aiPolicy = optionalCode(db, 'ai_policy', args.ai_policy_code, 'ai_policy_code')
       if (aiPolicy !== undefined) patch.aiPolicyCode = aiPolicy
       // 改项目（本 fork 新增）：子任务不能单独换项目（必须跟父任务同项目），先挡住。

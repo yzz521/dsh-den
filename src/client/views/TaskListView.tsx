@@ -99,14 +99,6 @@ export function TaskListView({ model, dictOf, dicts, selectedId, pending, childr
                   )}
                 </div>
               )}
-              {/* 类型从「多选下拉」升为 Tab（与知识库一致）；点=单选，Ctrl/Cmd+点=多选。
-                  状态与优先级仍保留下拉（同维度多选在那里更合适）。 */}
-              <TabBar
-                tabs={model.typeTabs.map((tab) => (tab.code === ALL ? { ...tab, name: t('全部') } : tab))}
-                selected={model.filter.typeCodes.length === 0 ? [ALL] : model.filter.typeCodes}
-                onSelect={(code, multi) => model.actions.selectType(code, multi)}
-                ariaLabel={t('任务类型')}
-              />
               <div style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, color: 'var(--dsw-alias-label-secondary)' }}>{t('排序')}</span>
                 <select

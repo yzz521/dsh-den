@@ -238,29 +238,23 @@ test('知识库与任务页共用同一个 Tab 组件（同一语义不写两遍
   assert.match(taskListHookSource, /import \{ ALL, buildTabs, toggleTab, type TabItem \} from '\.\.\/components\/TabBar\.js'/, '选中/计数走同一个纯函数模块')
   // 两处都必须是 TabBar，不许谁偷偷再写一份自己的 Tab
   assert.equal((knowledgeSource.match(/<TabBar/g) ?? []).length, 1)
-  // 本 fork：任务页多了一行**项目页签**（项目 / 类型两个维度各一排），所以是 2 个 TabBar。
-  // 判据的本意不变：每个页签条都必须是共用的 TabBar，不许自建。
-  assert.equal((taskListViewSource.match(/<TabBar/g) ?? []).length, 2)
+  // 2026-12：用户要求去掉「类型」分类，任务页只保留项目页签（1 个 TabBar）。
+  // 判据的本意不变：页签条必须是共用的 TabBar，不许自建。
+  assert.equal((taskListViewSource.match(/<TabBar/g) ?? []).length, 1)
   assert.equal((indexSource.match(/<TabBar/g) ?? []).length, 0, '入口不再直接装配 TabBar（D17/P3-1 后归 TaskListView）')
   assert.doesNotMatch(knowledgeSource, /data-kind-tab/, '旧的自建 Tab 类名应已消失')
 })
 
-test('任务页：类型从多选下拉升为 Tab，且**其他下拉保留**', () => {
+test('任务页：类型分类已移除，状态/优先级/项目筛选保留', () => {
   const listSection = taskListViewSource
-  assert.match(listSection, /<TabBar/, '列表页有类型 Tab')
-  assert.doesNotMatch(listSection, /label="类型"/, '原来的「类型」多选下拉必须去掉')
+  assert.doesNotMatch(listSection, /typeTabs/, '不再渲染类型页签')
+  assert.doesNotMatch(listSection, /label="类型"/, '「类型」筛选必须去掉')
   // 状态/优先级下拉仍在；文案走 i18n（issue #12）后从字面量变成 t('…')。
   assert.match(listSection, /label=\{t\('状态'\)\}/, '状态下拉保留')
   assert.match(listSection, /label=\{t\('优先级'\)\}/, '优先级下拉保留')
-  // Tab 是单选 + Ctrl/Cmd 多选：走 toggleTab，不自己写选中逻辑（D17/P3-1 后这份逻辑在 hook 里）
+  // 选中逻辑仍走共用纯函数（状态/项目），视图不自己算。
   assert.match(taskListHookSource, /toggleTab\(/, '选中逻辑走共用纯函数')
   assert.doesNotMatch(listSection, /toggleTab\(/, '视图不自己算页签选中')
-})
-
-test('任务页：类型 Tab 的条数由 countTasksByType 给出（排除类型维度自身）', () => {
-  assert.match(taskListHookSource, /countTasksByType\(buildTaskTree\(/, '条数走纯函数')
-  assert.match(taskListHookSource, /buildTabs\(typeDicts, \{ \.\.\.byType, all \}/, '拼装走共用 buildTabs')
-  assert.doesNotMatch(indexSource, /countTasksByType/, '入口不再自己算类型条数（D17/P3-1）')
 })
 
 test('D17/P3-1：归档切换的副作用不许写进 setState 更新函数（重调更新函数会重复发请求）', () => {

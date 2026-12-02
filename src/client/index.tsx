@@ -42,6 +42,7 @@ import { useWorkbenchNavigation } from './hooks/useWorkbenchNavigation.js'
 import { useWorkbenchBusy } from './hooks/useWorkbenchBusy.js'
 import type { WorkbenchAssembly } from './app/assembly.js'
 import { WorkbenchHeader } from './app/WorkbenchHeader.js'
+import { WorkbenchRail } from './app/WorkbenchRail.js'
 import { WorkbenchOverlays } from './app/WorkbenchOverlays.js'
 import { WorkbenchBody } from './app/WorkbenchBody.js'
 import { WorkbenchDialogs } from './app/WorkbenchDialogs.js'
@@ -451,6 +452,7 @@ function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; clos
       const payload: Record<string, unknown> = {
         title: editDraft.title.trim(),
         description: editDraft.description,
+        tags: editDraft.tags,
         typeCode: editDraft.typeCode,
         priorityCode: editDraft.priorityCode,
         statusCode: editDraft.statusCode,
@@ -790,9 +792,12 @@ function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; clos
   return (
     <I18nProvider locale={uiLocale}>
       <div className="wb-app">
-        <WorkbenchHeader {...assembly} />
+        <WorkbenchRail {...assembly} />
+        <div className="wb-stage">
+          <WorkbenchHeader {...assembly} />
+          <WorkbenchBody {...assembly} />
+        </div>
         <WorkbenchOverlays {...assembly} />
-        <WorkbenchBody {...assembly} />
         <WorkbenchDialogs {...assembly} />
         <ToastHost items={toasts} onDismiss={dismissToast} />
       </div>

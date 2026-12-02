@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { nowIso, type TaskRow } from '../repo.js'
+import { parseStoredTags } from '../../shared/tags.js'
 
 export interface RawTaskRow {
   id: string
@@ -23,6 +24,8 @@ export interface RawTaskRow {
   all_day: number
   estimated_minutes: number | null
   source: string
+  /** 任务标签 JSON 数组（迁移 21 起）。 */
+  tags: string
   workspace_path: string | null
   /** 显式进度 0–99（迁移 19 起；旧行由 DEFAULT 0 补齐）。 */
   progress_percent: number
@@ -143,6 +146,7 @@ export function parseTask(row: RawTaskRow | undefined, db?: DatabaseSync): TaskR
     allDay: row.all_day,
     estimatedMinutes: row.estimated_minutes,
     source: row.source,
+    tags: parseStoredTags(row.tags),
     workspacePath: row.workspace_path,
     progressPercent: typeof row.progress_percent === 'number' ? row.progress_percent : 0,
     effectiveWorkspacePath: db === undefined

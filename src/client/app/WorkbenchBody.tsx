@@ -9,6 +9,7 @@
  * 既有判据锚的就是这些原文）。
  */
 import type { WorkbenchAssembly } from './assembly.js'
+import { collectTagCounts } from '../tagSuggestions.js'
 import { SettingsModal } from '../components/SettingsModal.js'
 import { startOfWeek } from '../format.js'
 import { readNotificationCtor, requestNotificationPermission, sendSystemNotification } from '../notificationCapability.js'
@@ -30,6 +31,7 @@ export function WorkbenchBody(props: WorkbenchAssembly): JSX.Element {
   const { archiveSelectedTask, completeTaskFromProgress, createSubtask, patchTask, restoreTask, saveProgress } = props.data.actions
   const { addingPlanTaskId, calMode, capacity, capacityEdit, capacityExpanded, cursor, dayPanel, monthGrid, picked, weekDays } = props.day
   const { addTaskToPlan, moveMonth, moveWeek, setCalMode, setCapacityEdit, setCapacityExpanded, setCursor, setPicked } = props.day.actions
+  const tagSuggestions = collectTagCounts(props.data.tasks).map((entry) => entry.tag)
   const { draftProblems } = props.draftsApi
   const { setDraftProblems } = props.draftsApi.actions
   const { pushToast, setError, setNotice } = props.feedback.actions
@@ -243,6 +245,7 @@ export function WorkbenchBody(props: WorkbenchAssembly): JSX.Element {
                 openSessionInPanel={openSessionInPanel}
                 addTaskReminder={addTaskReminder}
                 resetReminderState={resetReminderState}
+                tagSuggestions={tagSuggestions}
               />
             )}
         </div>

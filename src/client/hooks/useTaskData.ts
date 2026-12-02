@@ -31,6 +31,7 @@ import { api } from '../api.js'
 import { localDateString } from '../format.js'
 import { MAX_ESTIMATE_MINUTES } from '../capacity.js'
 import { pendingCompletionMap } from '../taskProgressView.js'
+import { normalizeTags } from '../../shared/tags.js'
 import type { PendingCompletionView, PendingCompletionsResponse } from '../../shared/contracts.js'
 import type { Bootstrap, Dict, KnowledgeEntry, Task, TaskDetail } from '../viewTypes.js'
 
@@ -349,7 +350,13 @@ export function useTaskData({ onError, onNotice, onTaskCreated, onSubtaskParentC
     const estimatedMinutes = estimatedParsed !== null && Number.isFinite(estimatedParsed) && estimatedParsed >= 1
       ? Math.min(MAX_ESTIMATE_MINUTES, Math.round(estimatedParsed))
       : null
-    await api('/api/workbench/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title, description: String(form.get('description') ?? ''), typeCode: String(form.get('type') ?? ''), priorityCode: String(form.get('priority') ?? ''), statusCode: String(form.get('status') ?? 'todo'), projectId: String(form.get('projectId') ?? '') || null, workspacePath: String(form.get('workspacePath') ?? '').trim() || null, dueAt, estimatedMinutes, allDay: form.get('allDay') !== null, recurrenceCode: recurrenceCode === 'none' ? null : recurrenceCode, recurrenceRule: recurrenceCode === 'none' ? undefined : { interval: 1, startDate: localDateString(recurrenceAnchor), weekdays: [recurrenceAnchor.getDay()], monthDay: recurrenceAnchor.getDate() } }) })
+    const tags = (() => {
+      try {
+        const checked = normalizeTags(JSON.parse(String(form.get('tags') ?? '[]')) as unknown)
+        return checked.ok ? checked.tags : []
+      } catch { return [] }
+    })()
+    await api('/api/workbench/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title, description: String(form.get('description') ?? ''), tags, typeCode: String(form.get('type') ?? ''), priorityCode: String(form.get('priority') ?? ''), statusCode: String(form.get('status') ?? 'todo'), projectId: String(form.get('projectId') ?? '') || null, workspacePath: String(form.get('workspacePath') ?? '').trim() || null, dueAt, estimatedMinutes, allDay: form.get('allDay') !== null, recurrenceCode: recurrenceCode === 'none' ? null : recurrenceCode, recurrenceRule: recurrenceCode === 'none' ? undefined : { interval: 1, startDate: localDateString(recurrenceAnchor), weekdays: [recurrenceAnchor.getDay()], monthDay: recurrenceAnchor.getDate() } }) })
     onTaskCreated()
     await refresh()
   }
@@ -362,7 +369,7 @@ export function useTaskData({ onError, onNotice, onTaskCreated, onSubtaskParentC
     const title = String(form.get('title') ?? '').trim()
     if (title === '') return
     const due = String(form.get('due') ?? '')
-    void api('/api/workbench/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title, typeCode: String(form.get('type') ?? parent.typeCode), priorityCode: String(form.get('priority') ?? parent.priorityCode), statusCode: 'todo', parentId: parent.id, dueAt: due === '' ? null : new Date(due).toISOString() }) }).then(() => { onSubtaskParentCleared(); onNotice('子任务已创建'); void refresh() }).catch((e: unknown) => onError(e instanceof Error ? e.message : String(e)))
+    void api('/api/workbench/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title, tags: parent.tags ?? [], typeCode: String(form.get('type') ?? parent.typeCode), priorityCode: String(form.get('priority') ?? parent.priorityCode), statusCode: 'todo', parentId: parent.id, dueAt: due === '' ? null : new Date(due).toISOString() }) }).then(() => { onSubtaskParentCleared(); onNotice('子任务已创建'); void refresh() }).catch((e: unknown) => onError(e instanceof Error ? e.message : String(e)))
   }
 
   /** 清掉当前选中（`selected` 与它的最新值镜像 `selectedRef` 必须一起清，见类型声明里的说明）。 */

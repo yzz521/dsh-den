@@ -10,6 +10,7 @@ import {
   listTaskMemories, listTaskReviews, listTaskSessions, listTasks, repairParentCompletion, restoreTask, updateTask, updateTaskWithCompletion,
 } from '../../db/repo.js'
 import { checkProgressInput } from '../../shared/taskProgress.js'
+import { normalizeTags } from '../../shared/tags.js'
 import { TASKS_PREFIX, clampEstimateForStorage, defaultRecurrenceRule, isLoopbackRequest, pathSegments, publicTask, readJsonBody, requireCode, taskInputFromBody, todayRange, writeJson } from './helpers.js'
 
 export function makeTaskRoutes(db: DatabaseSync): WebRoute[] {
@@ -109,6 +110,11 @@ export function makeTaskRoutes(db: DatabaseSync): WebRoute[] {
             const patch: Parameters<typeof updateTask>[2] = {}
             if (typeof body.title === 'string') patch.title = body.title
             if (typeof body.description === 'string') patch.description = body.description
+            if ('tags' in body) {
+              const checked = normalizeTags(body.tags)
+              if (!checked.ok) return writeJson(res, 400, { error: checked.error })
+              patch.tags = checked.tags
+            }
             if (typeof body.typeCode === 'string') { requireCode(db, 'type', body.typeCode, 'typeCode'); patch.typeCode = body.typeCode }
             if (typeof body.statusCode === 'string') { requireCode(db, 'status', body.statusCode, 'statusCode'); patch.statusCode = body.statusCode }
             if (typeof body.priorityCode === 'string') { requireCode(db, 'priority', body.priorityCode, 'priorityCode'); patch.priorityCode = body.priorityCode }

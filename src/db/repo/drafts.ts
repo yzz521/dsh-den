@@ -44,6 +44,7 @@ export function toTaskInputFromDraftItem(
       dueAt: typeof item.dueAt === 'string' ? item.dueAt : typeof item.due_at === 'string' ? item.due_at : null,
       allDay: allDay === true,
       estimatedMinutes: typeof estimate === 'number' ? estimate : undefined,
+      tags: Array.isArray(item.tags) ? item.tags as string[] : undefined,
       aiPolicyCode: typeof item.aiPolicyCode === 'string' ? item.aiPolicyCode : undefined,
       source: defaults.source,
       workspacePath: typeof item.workspacePath === 'string' && item.workspacePath !== '' ? item.workspacePath : undefined,
@@ -255,6 +256,7 @@ export function confirmTaskDraft(
       dueAt: typeof payload.dueAt === 'string' ? payload.dueAt : null,
       allDay: payload.allDay === true,
       estimatedMinutes: typeof payload.estimatedMinutes === 'number' ? payload.estimatedMinutes : null,
+      tags: Array.isArray(payload.tags) ? payload.tags as string[] : undefined,
       source: typeof payload.source === 'string' ? payload.source : 'nl',
       parentId,
       // 项目（本 fork 新增）：草稿 payload 里带就落进去；子任务在上面的 walkChildren 里

@@ -33,7 +33,9 @@ import { WorkspacePicker } from '../components/WorkspacePicker.js'
 import type { WorkspaceCandidate } from '../workspacePicker.js'
 import type { Dict, Project } from '../viewTypes.js'
 import type { TaskEditDraft } from '../app/contracts.js'
+import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n.js'
+import { TagInput } from '../components/TagInput.js'
 
 /** 新建任务弹窗的 props（跨域依赖全部显式注入；本组件不发请求）。 */
 export type TaskCreateModalProps = {
@@ -59,14 +61,19 @@ export type TaskCreateModalProps = {
   projects: Project[]
   /** 默认选中的项目 id（= 当前项目页签；空串表示收集箱）。 */
   defaultProjectId: string
+  /** 历史标签（按出现次数排序；新建/编辑都从这里复用）。 */
+  tagSuggestions: readonly string[]
   busy: boolean
 }
 
 export function TaskCreateModal({
   open, onClose, onSubmit, dictOf, defaultEstimateMinutes, defaultWorkspace,
-  workspaceChoices, formWorkspace, onFormWorkspaceChange, onBrowseWorkspace, projects, defaultProjectId, busy,
+  workspaceChoices, formWorkspace, onFormWorkspaceChange, onBrowseWorkspace, projects, defaultProjectId,
+  tagSuggestions, busy,
 }: TaskCreateModalProps): JSX.Element | null {
   const { t } = useI18n()
+  const [tags, setTags] = useState<string[]>([])
+  useEffect(() => { if (open) setTags([]) }, [open])
   if (!open) return null
 
   return (
@@ -77,7 +84,12 @@ export function TaskCreateModal({
     >
       <form className="wb-form" id="wb-new-task-form" onSubmit={(e) => { e.preventDefault(); onSubmit(new FormData(e.currentTarget)) }}>
         <label className="full">{t('标题')}<input name="title" required placeholder={t('要做什么？')} /></label>
-        <label>{t('类型')}<select name="type" defaultValue="client_meeting">{dictOf('type').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
+        {/* 类型（分类）已按用户要求从界面移除；任务仍保存一个默认 type 以兼容提醒与旧数据。 */}
+        <input type="hidden" name="type" value="personal" />
+        <label className="full">{t('标签')}
+          <TagInput value={tags} suggestions={tagSuggestions} onChange={setTags} disabled={busy} />
+          <input type="hidden" name="tags" value={JSON.stringify(tags)} />
+        </label>
         <label>{t('优先级')}<select name="priority" defaultValue="p2">{dictOf('priority').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         <label>{t('状态')}<select name="status" defaultValue="todo">{dictOf('status').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         {/* 项目（本 fork 新增）：默认跟随当前项目页签 —— 用户切到某项目再建任务，
@@ -147,11 +159,13 @@ export type TaskEditModalProps = {
   busy: boolean
   /** 「父任务」下拉的候选（入口那个 `reparentCandidates` 派生，已排除自身与后代）。 */
   reparentCandidates: Array<{ id: string; title: string; depth: number }>
+  /** 历史标签（点击复用）。 */
+  tagSuggestions: readonly string[]
 }
 
 export function TaskEditModal({
   draft, recurrenceMasterId, onClose, onSave, onPatchDraft, dictOf, defaultEstimateMinutes,
-  defaultWorkspace, workspaceChoices, onBrowseWorkspace, busy, reparentCandidates,
+  defaultWorkspace, workspaceChoices, onBrowseWorkspace, busy, reparentCandidates, tagSuggestions,
 }: TaskEditModalProps): JSX.Element {
   const { t } = useI18n()
   return (
@@ -170,7 +184,9 @@ export function TaskEditModal({
     >
       <div className="wb-form" style={{ border: 'none', padding: 0 }}>
         <label className="full">{t('标题')}<input value={draft.title} onChange={(e) => onPatchDraft({ title: e.target.value })} /></label>
-        <label>{t('类型')}<select value={draft.typeCode} onChange={(e) => onPatchDraft({ typeCode: e.target.value })}>{dictOf('type').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
+        <label className="full">{t('标签')}
+          <TagInput value={draft.tags} suggestions={tagSuggestions} onChange={(tags) => onPatchDraft({ tags })} disabled={busy} />
+        </label>
         <label>{t('优先级')}<select value={draft.priorityCode} onChange={(e) => onPatchDraft({ priorityCode: e.target.value })}>{dictOf('priority').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         <label>{t('状态')}<select value={draft.statusCode} onChange={(e) => onPatchDraft({ statusCode: e.target.value })}>{dictOf('status').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
         <label>{t('AI 策略')}<select value={draft.aiPolicyCode} onChange={(e) => onPatchDraft({ aiPolicyCode: e.target.value })}>{dictOf('ai_policy').map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>

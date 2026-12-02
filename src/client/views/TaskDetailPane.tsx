@@ -22,6 +22,7 @@
 import { Icon } from '../components/Icon.js'
 import { Badge, type PendingMap } from '../components/TaskList.js'
 import { TaskProgress } from '../components/TaskProgress.js'
+import { TagInput } from '../components/TagInput.js'
 import { MarkdownText } from '../components/MarkdownText.js'
 import { useI18n } from '../i18n.js'
 import { taskProgressView } from '../taskProgressView.js'
@@ -85,6 +86,8 @@ export type TaskDetailPaneProps = {
   /** 记录页签的提醒动作。 */
   addTaskReminder: (offsetMinutes: number) => Promise<void>
   resetReminderState: (reminderId: string) => Promise<void>
+  /** 历史标签（详情里点选复用）。 */
+  tagSuggestions: readonly string[]
 }
 
 export function TaskDetailPane({
@@ -92,7 +95,7 @@ export function TaskDetailPane({
   editing, onOpenEdit, subtaskParent, onAddSubtask, onCancelSubtask, startAISession, setNotice, patchTask,
   saveProgress, completeTaskFromProgress, archiveSelectedTask, openTask, onRestoreTask, onCreateSubtask,
   setView, isSessionUsable, sessionCandidates, sessionListSnapshot, linkedSessionIds, linkExistingSession,
-  openSessionInPanel, addTaskReminder, resetReminderState,
+  openSessionInPanel, addTaskReminder, resetReminderState, tagSuggestions,
 }: TaskDetailPaneProps): JSX.Element {
   const { t } = useI18n()
   const {
@@ -130,12 +133,20 @@ export function TaskDetailPane({
               onClick={archiveSelectedTask}
             ><Icon name="archive" />{t('归档')}</button>
           )}
-          {!selected.task.archived && <button className="wb-btn" onClick={() => onOpenEdit({ title: selected.task.title, description: selected.task.description, typeCode: selected.task.typeCode, priorityCode: selected.task.priorityCode, statusCode: selected.task.statusCode, aiPolicyCode: selected.task.aiPolicyCode, dueLocal: toLocalInput(selected.task.dueAt), workspacePath: selected.task.workspacePath ?? '', recurrenceCode: selected.task.recurrenceCode ?? 'none', parentId: selected.task.parentId ?? '', estimatedMinutes: selected.task.estimatedMinutes === null ? '' : String(selected.task.estimatedMinutes), allDay: selected.task.allDay })}><Icon name="edit" />{t('编辑')}</button>}
+          {!selected.task.archived && <button className="wb-btn" onClick={() => onOpenEdit({ title: selected.task.title, description: selected.task.description, tags: selected.task.tags ?? [], typeCode: selected.task.typeCode, priorityCode: selected.task.priorityCode, statusCode: selected.task.statusCode, aiPolicyCode: selected.task.aiPolicyCode, dueLocal: toLocalInput(selected.task.dueAt), workspacePath: selected.task.workspacePath ?? '', recurrenceCode: selected.task.recurrenceCode ?? 'none', parentId: selected.task.parentId ?? '', estimatedMinutes: selected.task.estimatedMinutes === null ? '' : String(selected.task.estimatedMinutes), allDay: selected.task.allDay })}><Icon name="edit" />{t('编辑')}</button>}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
-          <Badge dict={dictOf('type')} code={selected.task.typeCode} />
           <Badge dict={dictOf('priority')} code={selected.task.priorityCode} />
           <Badge dict={dictOf('status')} code={selected.task.statusCode} />
+        </div>
+        <div className="wb-detail-tags">
+          <div style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--dsw-alias-label-secondary)', marginBottom: 5 }}>{t('标签')}</div>
+          <TagInput
+            value={selected.task.tags ?? []}
+            suggestions={tagSuggestions}
+            disabled={selected.task.archived}
+            onChange={(tags) => void patchTask(selected.task.id, { tags })}
+          />
         </div>
         {!selected.task.archived && (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '8px 0 4px' }}>

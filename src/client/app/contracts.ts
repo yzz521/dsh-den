@@ -22,6 +22,8 @@ export interface TaskEditDraft {
   typeCode: string
   priorityCode: string
   statusCode: string
+  /** 任务标签（受控字符串数组；编辑保存时整体替换）。 */
+  tags: string[]
   aiPolicyCode: string
   dueLocal: string
   workspacePath: string

@@ -4,7 +4,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite'
 
-export const SCHEMA_VERSION = 20
+export const SCHEMA_VERSION = 21
 
 export interface Migration {
   version: number
@@ -619,6 +619,24 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX idx_projects_sort ON projects(sort_order, name);
         CREATE UNIQUE INDEX idx_projects_name_active ON projects(name) WHERE archived = 0;
       `)
+    },
+  },
+  {
+    version: 21,
+    name: 'task_tags',
+    /**
+     * 任务标签（多标签、可复用）。
+     *
+     * 为什么是 JSON 列而不是 task_tags 关联表：
+     * - 标签只在客户端做本地筛选/展示，服务端不按标签查询；
+     * - 任务量是个人级（<1 万），没有索引压力；
+     * - 少一张表就少一套跨表事务与 N+1 读取。
+     * 若将来需要"按标签跨任务查询"变成主路径，再迁移到关联表（读时兼容 JSON 即可）。
+     *
+     * 旧任务 `tags` 自动为 `[]`，不需要回填 —— 不猜测任何历史标签。
+     */
+    up(db) {
+      db.exec(`ALTER TABLE tasks ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';`)
     },
   },
 ]

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人工作台 · 桌面版</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a16f4a'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h9' stroke='%23f7f7f5' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="ui-v2.css">
+</head>
+<body>
+
+<div class="app" id="app"></div>
+<div class="drawer-scrim" id="drawerScrim" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.7"/><path d="M8 1.2v1.5M8 13.3v1.5M1.2 8h1.5M13.3 8h1.5M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 16 16"><rect x="2.3" y="3.2" width="11.4" height="10.5" rx="1.4"/><path d="M2.3 6.4h11.4M5.4 2.2v2.2M10.6 2.2v2.2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 16 16"><path d="M2.6 4.2h1.2M5.6 4.2h7.8M2.6 8h1.2M5.6 8h7.8M2.6 11.8h1.2M5.6 11.8h5.2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 16 16"><path d="M3 2.6h6.4A2.6 2.6 0 0 1 12 5.2v8.2H5a2 2 0 0 1-2-2z"/><path d="M3 11.4a2 2 0 0 1 2-2h7"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 16 16"><path d="M5.3 10.2c-1-.8-1.7-2-1.7-3.3a4.4 4.4 0 1 1 8.8 0c0 1.3-.7 2.5-1.7 3.3-.4.3-.6.7-.6 1.2H5.9c0-.5-.2-.9-.6-1.2z"/><path d="M6.1 13.2h3.8"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 16 16"><path d="M2 4.4h12M2 8h12M2 11.6h12"/><circle cx="5.1" cy="4.4" r="1.35"/><circle cx="10.2" cy="8" r="1.35"/><circle cx="6.4" cy="11.6" r="1.35"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.1" cy="7.1" r="4.4"/><path d="M10.4 10.4l3 3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4.2 6.2l3.8 3.8 3.8-3.8"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 16 16"><path d="M9.8 4.2L6 8l3.8 3.8"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6.2 4.2L10 8l-3.8 3.8"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.4" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="12.6" cy="8" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="M10.4 2.9l2.7 2.7L6 12.7 2.8 13.2l.5-3.2z"/><path d="M9.1 4.2l2.7 2.7"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2.6" y="2.9" width="10.8" height="2.9" rx=".8"/><path d="M3.6 5.8v7.1h8.8V5.8M6.4 8.4h3.2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.7 4.3h10.6M6 2.5h4M4.1 4.3l.6 9.2h6.6l.6-9.2M6.5 6.8v4M9.5 6.8v4"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 16 16"><path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5"/><path d="M3.1 3.4v2.7h2.7"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.4 8.8h3l1 2.2h3.2l1-2.2h3"/><path d="M3 3.2h10l.9 5.6v3.9H2.1V8.8z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2.2 4.2a1 1 0 0 1 1-1h3l1.2 1.4h4.4a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H3.2a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.1"/><path d="M8 4.7v3.5l2.2 1.4"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.1"/><path d="M3.9 12.1l8.2-8.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.3 8.2l3.1 3.1 6.3-6.6"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.1"/><path d="M5.1 8.2l2 2 3.8-4"/></symbol>
+  <symbol id="i-x-circle" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.1"/><path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 12.7V3.3M4.4 6.9L8 3.3l3.6 3.6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 16 16"><path d="M8 3.3v9.4M4.4 9.1L8 12.7l3.6-3.6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.6v7.2M5.1 7.2L8 10.1l2.9-2.9M2.8 12.6h10.4"/></symbol>
+  <symbol id="i-external" viewBox="0 0 16 16"><path d="M9.2 2.7h4.1v4.1M13.3 2.7L7.6 8.4"/><path d="M12.4 9.5v3.2H3.3V3.6h3.2"/></symbol>
+  <symbol id="i-corner-down-right" viewBox="0 0 16 16"><path d="M3.2 3.4v4.2a1.6 1.6 0 0 0 1.6 1.6h7.8M9.8 6.4l2.8 2.8-2.8 2.8"/></symbol>
+</svg>
+
+<!-- 快速录入 -->
+<div class="backdrop" id="quickOverlay" hidden>
+  <div class="dialog quick-dialog" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+    <div class="dialog-head">
+      <span class="dialog-title" id="quickTitle">快速录入</span>
+      <button class="dialog-x" data-act="quick:close" title="关闭"><svg class="ic"><use href="#i-x"></use></svg></button>
+    </div>
+    <textarea id="quickInput" placeholder="例如：周五前把结算单导出格式和财务对齐 #财务" aria-label="任务内容"></textarea>
+    <div class="dialog-foot">
+      <span class="dialog-hint">直接创建为待办任务，可用 #标签 添加标签</span>
+      <span class="dialog-meta"><kbd>↵</kbd><button class="btn-solid" data-act="quick:submit">创建</button></span>
+    </div>
+  </div>
+</div>
+
+<!-- 新建 / 编辑任务 -->
+<div class="backdrop" id="taskOverlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="taskDialogTitle">
+    <div class="dialog-head">
+      <span class="dialog-title" id="taskDialogTitle">新建任务</span>
+      <button class="dialog-x" data-act="task:close" title="关闭"><svg class="ic"><use href="#i-x"></use></svg></button>
+    </div>
+    <form id="taskForm" novalidate>
+      <div class="form-body">
+        <label class="field"><span>标题</span><input id="tfTitle" placeholder="要做什么？" autocomplete="off"></label>
+        <label class="field"><span>描述</span><textarea id="tfDesc" placeholder="背景、验收标准或链接…"></textarea></label>
+        <div class="form-grid">
+          <label class="field"><span>项目</span><select id="tfProject"></select></label>
+          <label class="field"><span>截止日期</span><input id="tfDue" type="date"></label>
+          <label class="field"><span>状态</span>
+            <select id="tfStatus">
+              <option value="todo">待办</option>
+              <option value="doing">进行中</option>
+              <option value="blocked">已阻塞</option>
+              <option value="done">已完成</option>
+              <option value="cancelled">已取消</option>
+            </select>
+          </label>
+          <label class="field"><span>优先级</span>
+            <select id="tfPriority">
+              <option value="p0">P0 · 紧急</option>
+              <option value="p1">P1 · 重要</option>
+              <option value="p2">P2 · 普通</option>
+              <option value="p3">P3 · 较低</option>
+            </select>
+          </label>
+        </div>
+        <label class="field"><span>标签</span><input id="tfTags" list="tagOptions" placeholder="用逗号分隔，可复用已有标签" autocomplete="off"></label>
+        <datalist id="tagOptions"></datalist>
+        <p class="form-error" id="tfError"></p>
+      </div>
+      <div class="dialog-foot">
+        <span class="dialog-hint">标题必填 · 标签最多 8 个</span>
+        <span class="dialog-meta">
+          <button type="button" class="btn-quiet" data-act="task:close">取消</button>
+          <button type="submit" class="btn-solid" id="taskSubmit">创建任务</button>
+        </span>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 通用输入 -->
+<div class="backdrop" id="promptOverlay" hidden>
+  <div class="dialog prompt-dialog" role="dialog" aria-modal="true" aria-labelledby="promptTitle">
+    <div class="dialog-head">
+      <span class="dialog-title" id="promptTitle">新建项目</span>
+      <button class="dialog-x" data-act="prompt:close" title="关闭"><svg class="ic"><use href="#i-x"></use></svg></button>
+    </div>
+    <form id="promptForm" novalidate>
+      <div class="prompt-body">
+        <label class="field"><span id="promptLabel">项目名称</span><input id="promptInput" autocomplete="off"></label>
+        <p class="form-error" id="promptError"></p>
+      </div>
+      <div class="dialog-foot">
+        <span class="dialog-hint">项目只用于归组任务，可以随时改名。</span>
+        <span class="dialog-meta">
+          <button type="button" class="btn-quiet" data-act="prompt:close">取消</button>
+          <button type="submit" class="btn-solid" id="promptSubmit">确定</button>
+        </span>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 确认 -->
+<div class="backdrop" id="confirmOverlay" hidden>
+  <div class="dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-body">
+      <h3 id="confirmTitle">确认操作</h3>
+      <p id="confirmMessage"></p>
+    </div>
+    <div class="dialog-foot">
+      <span class="dialog-hint">此操作不可撤销。</span>
+      <span class="dialog-meta">
+        <button type="button" class="btn-quiet" id="confirmCancel">取消</button>
+        <button type="button" class="btn-solid" id="confirmOk">确定</button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="backdrop" id="settingsOverlay" hidden>
+  <div class="dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="dialog-head">
+      <span class="dialog-title" id="settingsTitle">设置</span>
+      <button class="dialog-x" data-act="settings:close" title="关闭"><svg class="ic"><use href="#i-x"></use></svg></button>
+    </div>
+    <div class="settings-body">
+      <section>
+        <h4>外观</h4>
+        <div class="segmented" id="themeSeg">
+          <button data-act="theme:set" data-id="light">浅色</button>
+          <button data-act="theme:set" data-id="dark">深色</button>
+        </div>
+      </section>
+      <section>
+        <h4>本地数据</h4>
+        <p id="settingsStats"></p>
+        <div class="settings-row">
+          <button class="btn-quiet" data-act="settings:export"><svg class="ic"><use href="#i-download"></use></svg>导出 JSON</button>
+          <button class="btn-quiet" data-act="data:reset">恢复示例数据</button>
+        </div>
+        <p class="settings-note">数据保存在当前浏览器的 localStorage，刷新或重开页面都会保留。清理浏览器站点数据会清空工作台。</p>
+      </section>
+      <section>
+        <h4>快捷键</h4>
+        <div class="kbd-list">
+          <div><span>快速录入</span><kbd>⌘ K</kbd></div>
+          <div><span>搜索任务</span><kbd>/</kbd></div>
+          <div><span>关闭弹层 / 菜单</span><kbd>Esc</kbd></div>
+          <div><span>提交快速录入</span><kbd>⌘ ↵</kbd></div>
+        </div>
+      </section>
+    </div>
+    <div class="dialog-foot">
+      <span class="dialog-hint">个人工作台 · 本地原型</span>
+      <button type="button" class="btn-solid" data-act="settings:close">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 菜单层 -->
+<div class="menu-layer" id="menuLayer" hidden></div>
+
+<script src="ui-v2.js"></script>
+</body>
+</html>

@@ -133,6 +133,12 @@ export function TaskRow({ task, dicts, onOpen, selected, bare = false, pending =
           * 实际是定位点被徽标污染）。给标题一个稳定节点，比让每个消费者各自去猜文本构成可靠。
           */}
         <span className="wb-row-title-text">{task.title}</span>
+        {(task.tags ?? []).length > 0 && (
+          <span className="wb-row-tags">
+            {(task.tags ?? []).slice(0, 3).map((tag) => <span className="wb-row-tag" key={tag}>{tag}</span>)}
+            {(task.tags ?? []).length > 3 && <span className="wb-row-tag">+{(task.tags ?? []).length - 3}</span>}
+          </span>
+        )}
         {sourceLabel !== null && sourceLabel !== '' && (
           <span className="wb-src" data-task-source={sourceLabel} title={`为什么在这一天：${sourceLabel}`}>{sourceLabel}</span>
         )}

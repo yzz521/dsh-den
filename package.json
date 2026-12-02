@@ -1,5 +1,5 @@
 {
-  "name": "dsh-workbench",
+  "name": "dsh-den-workbench",
   "version": "1.19.0",
   "description": "DSH 个人工作台（二开 fork）：日历 + 层级任务 + 项目层 + AI 澄清/拆解/执行/复盘 + 智能排序/日报周报 + 桌面提醒。基于 Dely0/dsh-personal-workbench 1.17.2，MIT。",
   "repository": {

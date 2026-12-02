@@ -96,7 +96,7 @@ pnpm build && pnpm dev:install   # 装盘到本机 profile（装完重启 dsh we
 
 | 版本 | 要点 |
 |---|---|
-| **1.19.0** | **随时记录，并按月 / 季 / 年导出总结**。三件事同版发出：① 任务列表「隐藏已完成」（默认关，只藏界面，不改库；已完成的父任务若还有未完成子任务则留下）；② 报告从日/周扩到月/季/年，确认后可下载 PPT；③ 面板关着也能点的右下角悬浮快速录入（走原来的快速录入，不另做表单）。包名从 `dsh-den` 改为 `dsh-workbench`（避开精选目录撞名），仓库改为 [`yzz521/dsh-workbench`](https://github.com/yzz521/dsh-workbench)。同版是因为用户要求把当前本地改动一次发出去。**桌面端还没有完成这三项的实测确认。** 详见 [`docs/releases/v1.19.0.md`](docs/releases/v1.19.0.md) |
+| **1.19.0** | **随时记录，并按月 / 季 / 年导出总结**。三件事同版发出：① 任务列表「隐藏已完成」（默认关，只藏界面，不改库；已完成的父任务若还有未完成子任务则留下）；② 报告从日/周扩到月/季/年，确认后可下载 PPT；③ 面板关着也能点的右下角悬浮快速录入（走原来的快速录入，不另做表单）。包名从 `dsh-den` 改为 `dsh-den-workbench`（`dsh-den` 与 `dsh-workbench` 都已被占用），仓库改为 [`yzz521/dsh-workbench`](https://github.com/yzz521/dsh-workbench)。同版是因为用户要求把当前本地改动一次发出去。**桌面端还没有完成这三项的实测确认。** 详见 [`docs/releases/v1.19.0.md`](docs/releases/v1.19.0.md) |
 | **1.17.2** | **两处「点开就废」的可用性修复**：① **模型选择器一个模型都列不出来**（[issue #19](https://github.com/Dely0/dsh-personal-workbench/issues/19) / PR [#20](https://github.com/Dely0/dsh-personal-workbench/pull/20)，[@SnowNight777](https://github.com/SnowNight777)）—— DSH 0.2.1-rc.3 上宿主 `directoryFor(sessionId)` 先查 `sessions.scope()`，scope 只在有人 `retain()` 之后才物化，而 `ModelPicker` 自己挑会话却从不 retain ⇒ 先报 `ui-model-selection: session "…" resolved no scope`，补掉后首次建目录再报 `cannot get property "remote.session" without inject`（cordis traceable 服务把服务实例 `ctx` 影射成调用方 ctx）。本版取目录前按契约 retain（引用计数、卸载/切会话释放）、挑会话口径收敛到 `pickDirectorySessionId()`、调用宿主服务改走 `ctx.inject(['remote.session'])` 的子 ctx（可选依赖，不把没装该 provider 的机器整块面板 pending），重试判据只认 `resolved no scope` / `resolved no binding`。② **「AI 执行」弹窗拿不到「开始」**（[issue #17](https://github.com/Dely0/dsh-personal-workbench/issues/17) / PR [#21](https://github.com/Dely0/dsh-personal-workbench/pull/21)，[@WUWAN01](https://github.com/WUWAN01) 报告）—— `.wb-modal` 无高度上限、操作栏走普通文档流，1080p/150% 下弹窗高于视口、底部「取消/开始」被推到屏幕外且整页滚动救不回来（`task_sessions` 0 行）；本版加 `max-height:min(88vh,900px)`、`overflow-y:auto`、`overscroll-behavior:contain`，底栏改 `position:sticky` 并补图层底色，附「缺一条规则就红」的 CSS 判据与实机双相位探针 `scripts/repro/repro-issue17-modal-overflow.mjs`。同版合入 i18n 深度翻译二轮（[PR #18](https://github.com/Dely0/dsh-personal-workbench/pull/18)，[@Chewbacca96](https://github.com/Chewbacca96)）。详见 [docs/releases/v1.17.2.md](docs/releases/v1.17.2.md) |
 | **1.17.1** | **修复 issue #15：点子页「新建 / 重命名文件夹」点了没反应**（v1.16.3 客户端拆分的残留）—— 五个「新建文件夹」入口与卡片 hover 的 ✎ 从 1.16.3 起只改 `folderForm` 状态、**没有任何组件读它**，于是没弹窗、没请求、没报错；本版按拆分前的 DOM 恢复文件夹弹窗（新建/重命名两模式、Enter 提交、Esc/遮罩取消、空标题禁用），并让 `Modal` 优先聚焦 `[data-autofocus]` 主字段（否则焦点落在关闭按钮上，打字没反应）。同版新增 `test/ideasFolderForm.test.mjs`（hook 暴露的状态/动作必须有渲染层读者，防"只写不读"静默丢失回归），并修掉验收链在英文界面下的两处假红（「返回对话」定位改共享表达式、expert 真实模型跳过显式登记）。详见 [`docs/releases/v1.17.1.md`](docs/releases/v1.17.1.md) |
 | **1.17.0** | **角色库/专家 UI 可用性 + 英文界面（i18n）+ 宿主浮层挂载**：修掉专家草稿预览一字一行/横向溢出、设置页「继续修改」后弹窗不关、「查看草稿」被设置弹窗遮挡、界面露出 `**` 与角色来源标签重复；设置新增**语言**（自动/中文/English），顶栏、设置、角色库/专家、快速录入、任务表单与知识库等顶层界面支持英文，语言保存后重启仍保留；浮层改为优先挂宿主 `[data-shell-overlay]` 层并补 `pointer-events`，修复桌面端设置弹窗与模型列表被面板盖住（[issue #14](https://github.com/Dely0/dsh-personal-workbench/issues/14)）。英文界面见 [issue #12](https://github.com/Dely0/dsh-personal-workbench/issues/12)。详见 [`docs/releases/v1.17.0.md`](docs/releases/v1.17.0.md) |
@@ -240,14 +240,14 @@ Licensed under [MIT](./LICENSE).
 它与官方 `@dely0/dsh-personal-workbench` **不能共存**（工具名 / 路由前缀 / service id 全撞），只能替换。两个包同版本号，装的只有一套。
 
 ```bash
-# 先卸掉官方包，再装这个（npm 上的包名是 dsh-workbench）
+# 先卸掉官方包，再装这个（npm 上的包名是 dsh-den-workbench）
 dsh plugin --profile desktop remove @dely0/dsh-personal-workbench   # 若之前装过
-dsh plugin --profile desktop add dsh-workbench
+dsh plugin --profile desktop add dsh-den-workbench
 
 # 装完重启 DSH：插件启动时会把 workbench.db 迁移到 schema 20
 ```
 
-升级同理：`dsh plugin --profile desktop add dsh-workbench@latest` 后重启。
+升级同理：`dsh plugin --profile desktop add dsh-den-workbench@latest` 后重启。
 
 > 如果 `dsh plugin` 报 `ERR_PNPM_UNEXPECTED_STORE`（"pnpm now wants to use the store at .../store/v10"），说明 profile 的 `node_modules` 是**另一个 pnpm 大版本**装的。`dsh plugin` 内部用的是 PATH 上的 pnpm，所以先让 PATH 上出现匹配的版本再执行，例如：
 > `npm exec --package=pnpm@11.7.0 -- pnpm --version` 拿到 v11 后，用同样方式包装成 PATH 上的 `pnpm` 再跑 `dsh plugin`。

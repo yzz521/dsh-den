@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import type { UserConfig } from 'tsdown'
 
-const ID = '@dely0/dsh-personal-workbench'
+// 客户端模块 id 必须**等于包名**：宿主按包名去 client.js 里找 `__ModuleLoader__.load({ id })`，
+// 对不上就会报 'loaded without registering "<包名>" via __ModuleLoader__.load'（改名后踩过）。
+// 从 package.json 取，避免以后再改包名时两处各写一遍而漂移。
+const ID = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { name: string }).name
 
 /**
  * 本次构建的标识（plan.md V04-B）。

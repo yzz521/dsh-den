@@ -44,12 +44,14 @@ import { readExpertSettings, writeExpertSettings } from '../db/repo/experts.js'
  * 插件版本：直接读包内 package.json，避免再出现"代码已升级、health 还报旧版本"的漂移。
  * lib/api/routes.js 相对包根是 ../../package.json。
  */
-const PACKAGE_VERSION: string = (() => {
+const PACKAGE_META: { name: string; version: string } = (() => {
   try {
-    const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version?: string }
-    return pkg.version ?? 'unknown'
-  } catch { return 'unknown' }
+    const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name?: string; version?: string }
+    return { name: pkg.name ?? 'unknown', version: pkg.version ?? 'unknown' }
+  } catch { return { name: 'unknown', version: 'unknown' } }
 })()
+const PACKAGE_VERSION = PACKAGE_META.version
+const PACKAGE_NAME = PACKAGE_META.name
 
 /**
  * 构建标识（plan.md V04-B）：读**随包**的 `lib/build-info.json`。
@@ -437,7 +439,7 @@ export function makeRoutes(db: DatabaseSync, deps: WorkbenchRouteDeps = {}): Web
         const versionRow = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string } | undefined
         writeJson(res, 200, {
           ok: true,
-          name: '@dely0/dsh-personal-workbench',
+          name: PACKAGE_NAME,
           version: PACKAGE_VERSION,
           buildId: PACKAGE_BUILD_ID,
           db: {

@@ -54,6 +54,21 @@ export function writeJson(res: ServerResponse, status: number, body: unknown): v
   res.end(JSON.stringify(body))
 }
 
+/**
+ * 二进制下载（报告 PPT）。安全头仍走 `workbenchResponseHeaders`，只换内容类型。
+ * 文件名里的引号与换行由调用方去掉；这里再给一份 ASCII 回退，避免中文标题把头拆开。
+ */
+export function writeDownload(res: ServerResponse, body: Buffer, options: { contentType: string; filename: string }): void {
+  const ascii = options.filename.replace(/[^\x20-\x7E]/g, '_')
+  res.writeHead(200, {
+    ...workbenchResponseHeaders(),
+    'content-type': options.contentType,
+    'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(options.filename)}`,
+    'content-length': String(body.length),
+  })
+  res.end(body)
+}
+
 export async function readJsonBody(req: IncomingMessage, maxBytes = 256 * 1024): Promise<Record<string, unknown> | undefined> {
   const chunks: Buffer[] = []
   let size = 0

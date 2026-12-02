@@ -25,8 +25,9 @@ import { MarkdownText } from './MarkdownText.js'
 import { PlanPanel } from './PlanPanel.js'
 import { TaskTreeRows, countTaskTree, type PendingMap } from './TaskList.js'
 import type { DailyPlanView, Dict, Task, TaskReportView } from '../viewTypes.js'
+import type { ReportPeriodCode } from '../../shared/reportPeriod.js'
 import { countTaskTreeBy, type TaskTreeNode } from '../taskFilterSort.js'
-import { localDateString, startOfWeek } from '../format.js'
+import { parseLocalDate, reportPeriodAnchor, reportPeriodLabel, reportPeriodNoun, reportPeriodTabLabel, REPORT_PERIOD_CODES } from '../../shared/reportPeriod.js'
 import { isDayPanelExtraTab, resolveDayPanelTab, type DayPanelTabCode } from '../../shared/dailyPlanPolicy.js'
 import { useI18n } from '../i18n.js'
 
@@ -97,8 +98,8 @@ export interface DayPanelProps {
   onClearPlan: () => void
   onSavePlan?: (items: Array<{ taskId: string; note: string; minutes?: number }>) => Promise<void>
   report: {
-    subTab: 'day' | 'week'
-    onSubTabChange: (tab: 'day' | 'week') => void
+    subTab: ReportPeriodCode
+    onSubTabChange: (tab: ReportPeriodCode) => void
     /** 未来日期：报告只做复盘，不排期。 */
     isFuture: boolean
     current: TaskReportView | null
@@ -106,6 +107,8 @@ export interface DayPanelProps {
     sessionActive: boolean
     onGenerate: () => void
     onDelete: () => void
+    /** 已保存的报告才能下载；未确认的草稿没有这个回调要接的数据。 */
+    onDownload: () => void
   }
   /** 计划页签下、"计划里还没有内容"时的空态动作（今日给「快速录入 / 新建任务」，其它日期给「AI 智能排序」）。 */
   emptyPlanAction?: ReactNode
@@ -123,7 +126,8 @@ export function DayPanel(props: DayPanelProps): JSX.Element {
   } = props
   const { t } = useI18n()
 
-  const reportAnchor = report.subTab === 'week' ? localDateString(startOfWeek(new Date(day))) : day
+  const selectedDate = parseLocalDate(day)
+  const reportAnchor = reportPeriodAnchor(report.subTab, selectedDate)
   const doneCount = countTaskTreeBy(doneTree, (task: Task) => task.completedAt !== null)
   /**
    * 当前真正生效的页签：过去日期上「逾期」/「未排期」不存在，兜底到「计划」。
@@ -219,8 +223,9 @@ export function DayPanel(props: DayPanelProps): JSX.Element {
         <div className="wb-card">
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <div className="wb-segmented wb-sub-segmented">
-              <button className={`wb-seg ${report.subTab === 'day' ? 'on' : ''}`} onClick={() => report.onSubTabChange('day')}>日报（{day}）</button>
-              <button className={`wb-seg ${report.subTab === 'week' ? 'on' : ''}`} onClick={() => report.onSubTabChange('week')}>周报（{localDateString(startOfWeek(new Date(day)))} 起）</button>
+              {REPORT_PERIOD_CODES.map((code) => (
+                <button key={code} className={`wb-seg ${report.subTab === code ? 'on' : ''}`} onClick={() => report.onSubTabChange(code)}>{reportPeriodTabLabel(code, selectedDate)}</button>
+              ))}
             </div>
             <div style={{ flex: 1 }} />
           </div>
@@ -232,6 +237,7 @@ export function DayPanel(props: DayPanelProps): JSX.Element {
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
                 <h4 style={{ flex: 1, margin: 0 }}>{report.current.title}</h4>
+                <button className="wb-btn" onClick={report.onDownload}>{t('下载 PPT')}</button>
                 <button className="wb-btn" onClick={report.onDelete}>删除</button>
               </div>
               <div style={{ marginTop: 6 }}><MarkdownText text={report.current.summaryMd} /></div>
@@ -243,10 +249,10 @@ export function DayPanel(props: DayPanelProps): JSX.Element {
             </>
           ) : (
             <div className="wb-empty" style={{ marginTop: 8 }}>
-              {t('{period}还没有报告。', { period: report.subTab === 'week' ? t('本周') : t('当天') })}
+              {t('{period}还没有报告。', { period: t(reportPeriodNoun(report.subTab)) })}
               <div style={{ marginTop: 10 }}>
                 <button className="wb-btn primary lg" disabled={busy} onClick={report.onGenerate}>
-                  {report.sessionActive ? '继续编辑报告' : `AI 生成${report.subTab === 'week' ? '周报' : '日报'}（${reportAnchor}）`}
+                  {report.sessionActive ? t('继续编辑报告') : t('AI 生成{period}（{anchor}）', { period: t(reportPeriodLabel(report.subTab)), anchor: reportAnchor })}
                 </button>
               </div>
               <div style={{ fontSize: 12, color: 'var(--dsw-alias-label-secondary)', marginTop: 8 }}>同一周期只有一个报告会话，重复点击会回到原会话继续修改。</div>

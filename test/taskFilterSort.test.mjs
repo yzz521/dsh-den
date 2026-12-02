@@ -6,7 +6,9 @@ import {
   compareTasks,
   countTaskTreeBy,
   createTaskSorter,
+  countTasksByType,
   filterTaskTree,
+  hideDoneTaskTree,
   isTaskDueOnDay,
   isTaskFilterEmpty,
   matchesTaskFilter,
@@ -86,6 +88,59 @@ test('countTaskTreeBy only counts nodes matching keep, not parent context', () =
 
   // 计数只算真正完成的任务
   assert.equal(countTaskTreeBy(filtered, keep), 1)
+})
+
+test('hideDoneTaskTree drops done nodes but keeps a done parent that still has open children', () => {
+  const openParent = task('p', { title: '未完成父任务', statusCode: 'doing' })
+  const doneChild = task('c-done', { parentId: 'p', statusCode: 'done' })
+  const openChild = task('c-open', { parentId: 'p', statusCode: 'todo' })
+  const doneParent = task('dp', { statusCode: 'done' })
+  const doneParentsOpenChild = task('dp-open', { parentId: 'dp', statusCode: 'doing' })
+  const doneParentsDoneChild = task('dp-done', { parentId: 'dp', statusCode: 'done' })
+  const doneLeaf = task('leaf', { statusCode: 'done' })
+  const cancelled = task('cancel', { statusCode: 'cancelled' })
+  const doneGrand = task('g', { statusCode: 'done' })
+  const doneMid = task('m', { parentId: 'g', statusCode: 'done' })
+  const openLeaf = task('leaf-open', { parentId: 'm', statusCode: 'todo' })
+
+  const tree = buildTaskTree([
+    openParent, doneChild, openChild,
+    doneParent, doneParentsOpenChild, doneParentsDoneChild,
+    doneLeaf, cancelled,
+    doneGrand, doneMid, openLeaf,
+  ])
+  const hidden = hideDoneTaskTree(tree)
+  const ids = (nodes) => nodes.map((node) => node.task.id).sort()
+  const node = (id) => {
+    const walk = (nodes) => {
+      for (const item of nodes) {
+        if (item.task.id === id) return item
+        const found = walk(item.children)
+        if (found !== undefined) return found
+      }
+      return undefined
+    }
+    return walk(hidden)
+  }
+
+  assert.deepEqual(ids(hidden), ['cancel', 'dp', 'g', 'p'])
+  assert.deepEqual(ids(node('p').children), ['c-open'])
+  assert.deepEqual(ids(node('dp').children), ['dp-open'])
+  assert.deepEqual(ids(node('g').children), ['m'])
+  assert.deepEqual(ids(node('m').children), ['leaf-open'])
+  assert.equal(node('leaf'), undefined)
+  assert.equal(node('c-done'), undefined)
+  assert.equal(node('dp-done'), undefined)
+})
+
+test('countTasksByType hideDone counts the tree you would see after switching type', () => {
+  const doneParent = task('p', { statusCode: 'done', typeCode: 'code_impl' })
+  const openChild = task('c', { parentId: 'p', statusCode: 'todo', typeCode: 'feature_opt' })
+  const tree = buildTaskTree([doneParent, openChild])
+  const counts = countTasksByType(tree, EMPTY_TASK_FILTER, ['code_impl', 'feature_opt'], { hideDone: true })
+  assert.equal(counts.all, 2, '全部里父任务还挂着未完成子任务，两行都在')
+  assert.equal(counts.byType.code_impl, 0, '只看代码实现时，已完成父任务下面没有同类子任务，父任务也不留')
+  assert.equal(counts.byType.feature_opt, 1)
 })
 
 test('isTaskDueOnDay excludes cancelled tasks from calendar markers', () => {

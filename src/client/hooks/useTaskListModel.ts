@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { ALL, buildTabs, toggleTab, type TabItem } from '../components/TabBar.js'
 import {
-  EMPTY_TASK_FILTER, buildTaskTree, countTasksByType, createTaskSorter, filterTaskTree, matchesTaskFilter,
+  EMPTY_TASK_FILTER, buildTaskTree, countTaskTreeBy, countTasksByType, createTaskSorter, filterTaskTree, hideDoneTaskTree, matchesTaskFilter,
   type TaskFilterState, type TaskSortDir, type TaskSortKey, type TaskTreeNode,
 } from '../taskFilterSort.js'
 import type { Dict, Project, Task } from '../viewTypes.js'
@@ -53,6 +53,8 @@ export type UseTaskListModelResult = {
   sortDir: TaskSortDir
   openFilter: TaskFilterField | null
   archivedMode: boolean
+  /** 「隐藏已完成」。只留在列表模型里，不写数据库，默认关。 */
+  hideDone: boolean
   /**
    * 归档任务集合的只读快照 —— 容量计算要把它拼进全量列表（归档任务本就不进容量，
    * 为空数组也不影响结果），这是**跨域只读**，可写状态仍然只有本 hook 一份。
@@ -96,6 +98,7 @@ export type UseTaskListModelResult = {
     setOpenFilter: (field: TaskFilterField | null) => void
     toggleOpenFilter: (field: TaskFilterField) => void
     toggleArchived: () => void
+    toggleHideDone: () => void
     /** 直接置归档模式（任务详情里「恢复任务」成功后要退出归档视图，原行为）。 */
     setArchivedMode: (mode: boolean) => void
     toggleExpanded: (id: string) => void
@@ -127,6 +130,7 @@ function projectTabsOf(projects: Project[], counts: Map<string, number>, inboxCo
 export function useTaskListModel({ tasks, dictOf, projects = [] }: UseTaskListModelInput): UseTaskListModelResult {
   const [archivedTasks, setArchivedTasks] = useState<Task[]>([])
   const [archivedMode, setArchivedMode] = useState(false)
+  const [hideDone, setHideDone] = useState(false)
   const [filter, setFilter] = useState<TaskFilterState>(EMPTY_TASK_FILTER)
   const [sortKey, setSortKey] = useState<TaskSortKey>('dueAt')
   const [sortDir, setSortDir] = useState<TaskSortDir>('asc')
@@ -163,8 +167,9 @@ export function useTaskListModel({ tasks, dictOf, projects = [] }: UseTaskListMo
   }, [archivedMode, archivedTasks, tasks, projectFilter])
   /** 徽标口径与类型页签一致：算"切过去能看到几条"，即应用其余筛选、**不**应用项目自身。 */
   const visibleTree = useMemo(() => {
-    return filterTaskTree(buildTaskTree(projectScoped, undefined, taskSorter), (t) => matchesTaskFilter(t, filter))
-  }, [projectScoped, taskSorter, filter])
+    const filtered = filterTaskTree(buildTaskTree(projectScoped, undefined, taskSorter), (t) => matchesTaskFilter(t, filter))
+    return hideDone ? hideDoneTaskTree(filtered) : filtered
+  }, [projectScoped, taskSorter, filter, hideDone])
   /**
    * 任务页的类型 Tab：条数按"搜索 + 状态 + 优先级"算，**不含类型自身** ——
    * 每个 Tab 显示的是"切过去能看到几条"（与知识库的 Tab 徽标同一套口径，走同一个 buildTabs）。
@@ -174,20 +179,40 @@ export function useTaskListModel({ tasks, dictOf, projects = [] }: UseTaskListMo
     const counts = new Map<string, number>()
     let inbox = 0
     let all = 0
-    for (const task of source) {
-      if (!matchesTaskFilter(task, filter)) continue
-      all += 1
-      if (task.projectId === null || task.projectId === undefined) inbox += 1
-      else counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1)
+    if (hideDone) {
+      // 和列表同一棵过滤后的树：已完成父任务只在下面还有未完成子任务时才计入。
+      const rows = (subset: Task[]): number => countTaskTreeBy(
+        hideDoneTaskTree(filterTaskTree(buildTaskTree(subset, undefined, taskSorter), (task) => matchesTaskFilter(task, filter))),
+        () => true,
+      )
+      const groups = new Map<string | null, Task[]>()
+      for (const task of source) {
+        const key = task.projectId === null || task.projectId === undefined ? null : task.projectId
+        const list = groups.get(key) ?? []
+        list.push(task)
+        groups.set(key, list)
+      }
+      all = rows(source)
+      inbox = rows(groups.get(null) ?? [])
+      for (const [key, list] of groups) {
+        if (key !== null) counts.set(key, rows(list))
+      }
+    } else {
+      for (const task of source) {
+        if (!matchesTaskFilter(task, filter)) continue
+        all += 1
+        if (task.projectId === null || task.projectId === undefined) inbox += 1
+        else counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1)
+      }
     }
     return projectTabsOf(projectList, counts, inbox, all)
-  }, [archivedMode, archivedTasks, tasks, filter, projectList])
+  }, [archivedMode, archivedTasks, tasks, filter, projectList, hideDone, taskSorter])
 
   const typeDicts = useMemo(() => dictOf('type'), [dictOf])
   const typeTabs = useMemo(() => {
-    const { byType, all } = countTasksByType(buildTaskTree(projectScoped, undefined, taskSorter), filter, typeDicts.map((d) => d.code))
+    const { byType, all } = countTasksByType(buildTaskTree(projectScoped, undefined, taskSorter), filter, typeDicts.map((d) => d.code), { hideDone })
     return buildTabs(typeDicts, { ...byType, all }, { includeOther: false })
-  }, [projectScoped, taskSorter, filter, typeDicts])
+  }, [projectScoped, taskSorter, filter, typeDicts, hideDone])
 
   const patchFilter = useCallback((patch: Partial<TaskFilterState>): void => {
     setFilter((prev) => ({ ...prev, ...patch }))
@@ -208,6 +233,7 @@ export function useTaskListModel({ tasks, dictOf, projects = [] }: UseTaskListMo
    * 归档切换：副作用写在更新函数**外面** —— 放进 `setArchivedMode((prev) => …)` 里
    * 会在 React 重复调用更新函数时重复发请求（`api` 请求不是纯计算）。
    */
+  const toggleHideDone = useCallback((): void => { setHideDone((prev) => !prev) }, [])
   const toggleArchived = useCallback((): void => {
     const next = !archivedMode
     setArchivedMode(next)
@@ -337,6 +363,7 @@ export function useTaskListModel({ tasks, dictOf, projects = [] }: UseTaskListMo
     sortDir,
     openFilter,
     archivedMode,
+    hideDone,
     archivedTasks,
     expanded,
     sourceEmpty: projectScoped.length === 0,
@@ -349,7 +376,7 @@ export function useTaskListModel({ tasks, dictOf, projects = [] }: UseTaskListMo
     projectDeleteArmed,
     actions: {
       patchFilter, clearFilter, selectType, setSortKey, toggleSortDir,
-      setOpenFilter, toggleOpenFilter, toggleArchived, setArchivedMode, toggleExpanded, clearExpanded,
+      setOpenFilter, toggleOpenFilter, toggleArchived, toggleHideDone, setArchivedMode, toggleExpanded, clearExpanded,
       selectProject, createProject, renameProject, deleteProject,
       armProjectDelete, confirmProjectDelete,
       openProjectEditor, closeProjectEditor, setProjectEditorName, submitProjectEditor,

@@ -10,6 +10,7 @@
  */
 import { useMemo } from 'react'
 import type { WorkbenchAssembly } from './assembly.js'
+import { FloatingIntakeButton } from '../components/FloatingIntakeButton.js'
 import { Icon } from '../components/Icon.js'
 import { LocalDocModal } from '../components/LocalDocModal.js'
 import { Modal } from '../components/Modal.js'
@@ -49,6 +50,7 @@ export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
   const { applyWorkspaceDir, forms, loadModelModalityTable, openDirPicker, pendingCount, reparentCandidates, runtime, saveEditDraft, workspaceChoices } = props
   return (
     <>
+      <FloatingIntakeButton open={showQuick} onOpen={props.openQuickEntry} onClose={closeIntake} />
       {showQuick && (
         <Modal
           title={<><Icon name="sparkles" />{t('快速录入')}</>}

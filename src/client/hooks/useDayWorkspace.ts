@@ -7,9 +7,9 @@
  * - 17 项 state：`capacityEdit` / `capacityExpanded` / `reportSubTab` / `currentReport` / `reportSession` /
  *   `pickedPlan` / `pickedPlanSession` / `planRefreshKey` / `reportRefreshKey` / `todayPlanSession` /
  *   `todayExpanded` / `calendarExpanded` / `picked` / `addingPlanTaskId` / `cursor` / `calMode` / `dayTab`。
- * - 只读派生：`pickedAnchor` / `reportAnchor` / `reportScope` / `todayAnchor` / `thisWeekAnchor` / `reportIsFuture` /
+ * - 只读派生：`pickedAnchor` / `reportAnchor` / `reportScope` / `todayAnchor` / `reportIsFuture` /
  *   `weekDays` / `monthGrid` / `capacity` / `planCandidateInfo` / 两个截断提示 / 两份候选行 / `dayPanel`。
- * - 域动作：`addTaskToPlan` / `patchPlanItem` / `savePlan` / `clearPlan` / `deleteReport` /
+ * - 域动作：`addTaskToPlan` / `patchPlanItem` / `savePlan` / `clearPlan` / `deleteReport` / `downloadReport` /
  *   `toggleTodayExpanded` / `toggleCalendarExpanded` / `moveWeek` / `moveMonth` / 一组语义化 setter /
  *   `bumpPlanRefresh` / `bumpReportRefresh`。
  *
@@ -32,7 +32,7 @@
  * （两份展开集合、两份截断提示、两个锚点）算好传进去，**没有第二份判定**。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api } from '../api.js'
+import { api, apiBlob } from '../api.js'
 import { capacityTodayKey, computeTodayCapacity, todayPlanCandidates } from '../capacity.js'
 import { useDayPanelModel, type DayPanelModel } from '../dayPanelModel.js'
 import { buildPlanPrompt, type PlanPromptPayload } from '../dailyPlanPrompt.js'
@@ -40,13 +40,15 @@ import { resolveDayPanelTab } from '../../shared/dailyPlanPolicy.js'
 // ⚠️ 这三个日历口径的纯助手**必须**用 `format.ts` 里的共享实现：`startOfWeek` 是**周一**为首日
 // （`- ((getDay()+6)%7)`），自己另写一份（周日首日）会让周导航与报告锚点整体偏移一天。
 import { localDateString, startOfDay, startOfWeek } from '../format.js'
+import { isReportPeriodFuture, reportPeriodAnchor, reportPptxPath, reportScopeCode, type ReportPeriodCode } from '../../shared/reportPeriod.js'
+import { reportDownloadFilename } from '../../reports/slides.js'
 import type { CapacityLedger } from '../capacity.js'
 import type { DayTab } from '../components/DayPanel.js'
 import type { DailyPlanView, Task, TaskReportView } from '../viewTypes.js'
 import type { WorkbenchView } from '../app/contracts.js'
 
-/** 报告子页签（日/周）。 */
-export type ReportSubTab = 'day' | 'week'
+/** 报告子页签。周期码与服务端 `ReportPeriodCode` 是同一份。 */
+export type ReportSubTab = ReportPeriodCode
 
 export type UseDayWorkspaceInput = {
   /** 当前视图：报告锚点与"要不要拉报告"的闸门都按它判断（`today` 用今天，`calendar` 用选中日）。 */
@@ -78,6 +80,8 @@ export type UseDayWorkspaceActions = {
   clearPlan: (date: string) => Promise<void>
   /** 删除一份报告（`DELETE /reports/:periodCode/:periodStart`）。 */
   deleteReport: (report: TaskReportView) => Promise<void>
+  /** 下载已保存报告的 PPT。没有落库的报告不会走到这里。 */
+  downloadReport: (report: TaskReportView) => Promise<void>
   toggleTodayExpanded: (taskId: string) => void
   toggleCalendarExpanded: (taskId: string) => void
   /** 收起今日与日历两棵树（列表域那棵由它自己的 `clearExpanded()` 负责，见装配层的 `collapseAll`）。 */
@@ -392,6 +396,23 @@ export function useDayWorkspace(input: UseDayWorkspaceInput): UseDayWorkspaceRes
     }
   }
 
+  /** 下载已保存的报告。文件由服务端按 title / summary_md / stats 生成。 */
+  const downloadReport = async (report: TaskReportView): Promise<void> => {
+    try {
+      const blob = await apiBlob(reportPptxPath(report.periodCode, report.periodStart))
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = reportDownloadFilename(report.title, report.periodStart)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   /** 删除一份报告（原装配层内联的 `report.onDelete`）。 */
   const deleteReport = async (report: TaskReportView): Promise<void> => {
     try {
@@ -412,13 +433,10 @@ export function useDayWorkspace(input: UseDayWorkspaceInput): UseDayWorkspaceRes
    * 报告锚点跟着**当前面板选中的那一天**走（批次2 D15）：
    * 今日视图看今天的报告，日历视图看选中那天的报告 —— 与树的锚点是同一个来源。
    */
-  const reportAnchor = reportSubTab === 'week'
-    ? localDateString(startOfWeek(view === 'today' ? now : picked))
-    : localDateString(view === 'today' ? now : picked)
-  const reportScope = reportSubTab === 'week' ? 'week_report' : 'day_report'
+  const reportAnchor = reportPeriodAnchor(reportSubTab, view === 'today' ? now : picked)
+  const reportScope = reportScopeCode(reportSubTab)
   const todayAnchor = localDateString(new Date())
-  const thisWeekAnchor = localDateString(startOfWeek(new Date()))
-  const reportIsFuture = reportSubTab === 'week' ? reportAnchor > thisWeekAnchor : reportAnchor > todayAnchor
+  const reportIsFuture = isReportPeriodFuture(reportSubTab, reportAnchor, new Date())
 
   useEffect(() => {
     /**
@@ -534,6 +552,7 @@ export function useDayWorkspace(input: UseDayWorkspaceInput): UseDayWorkspaceRes
       savePlan,
       clearPlan,
       deleteReport,
+      downloadReport,
       toggleTodayExpanded,
       toggleCalendarExpanded,
       collapseExpanded,

@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs'
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 // 本仓库是二开 fork：断言仍然要求 `repository` 指回**发布这个包的那个仓库**，
 // 否则 dsh-market 的 probe-npm 会把 npm 包判成抢注/串包（见上方事故说明）。
-const REPO = 'yzz521/dsh-den'
+const REPO = 'yzz521/dsh-workbench'
 
 test('package.json 必须声明指回本仓库的 repository（市场映射的唯一依据）', () => {
   const url = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url

@@ -2,6 +2,7 @@
  * 客户端纯格式化/标签工具（从 index.tsx 抽出，行为不变）。
  * 无副作用、无状态：时间格式化、日期边界、草稿/角色/事件的中文标签。
  */
+import { startOfWeekMonday } from '../shared/reportPeriod.js'
 export const folderForText = (text: string): string => {
   const cleaned = text.trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').slice(0, 24).trim()
   return cleaned === '' ? '未命名任务' : cleaned
@@ -119,4 +120,5 @@ export const eventIcon = (code: string): string => EVENT_ICONS[code] ?? '•'
 export const shortId = (id: string): string => id.length > 12 ? `${id.slice(0, 8)}…` : id
 export const sameDay = (a: Date, b: Date): boolean => a.toDateString() === b.toDateString()
 export const startOfDay = (d: Date): Date => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
-export const startOfWeek = (d: Date): Date => { const x = startOfDay(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x }
+/** 周一为首日。公式只在 `shared/reportPeriod.ts#startOfWeekMonday`，这里不再写第二份。 */
+export const startOfWeek = (d: Date): Date => startOfWeekMonday(d)

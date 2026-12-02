@@ -7,9 +7,9 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { nowIso, getDraft, withDraftConfirm, type DraftRow } from '../repo.js'
 import { parseDraft, type RawDraftRow } from './shared.js'
+import { isReportPeriodCode, reportPeriodLabel, REPORT_PERIOD_CODES, type ReportPeriodCode } from '../../shared/reportPeriod.js'
 
-
-export type ReportPeriodCode = 'day' | 'week'
+export type { ReportPeriodCode }
 
 export interface TaskReportInput {
   periodCode: ReportPeriodCode
@@ -95,9 +95,9 @@ export function confirmReportDraft(db: DatabaseSync, draftId: string, at = nowIs
   const draft = getDraft(db, draftId)
   if (draft === undefined || draft.kindCode !== 'report') return undefined
   const payload = draft.payload as { periodCode?: string; periodStart?: string; title?: string; summaryMd?: string; stats?: Record<string, unknown> }
-  if (payload.periodCode !== 'day' && payload.periodCode !== 'week') throw new Error('report requires periodCode "day" or "week"')
+  if (!isReportPeriodCode(payload.periodCode)) throw new Error(`report requires periodCode one of: ${REPORT_PERIOD_CODES.join(', ')}`)
   if (typeof payload.periodStart !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(payload.periodStart)) throw new Error('report requires a valid periodStart (YYYY-MM-DD)')
-  const title = typeof payload.title === 'string' && payload.title.trim() !== '' ? payload.title : payload.periodCode === 'day' ? `${payload.periodStart} 日报` : `${payload.periodStart} 周报`
+  const title = typeof payload.title === 'string' && payload.title.trim() !== '' ? payload.title : `${payload.periodStart} ${reportPeriodLabel(payload.periodCode)}`
   const summaryMd = typeof payload.summaryMd === 'string' ? payload.summaryMd : ''
   if (summaryMd.trim() === '') throw new Error('report requires summary_md')
   return withDraftConfirm(db, draftId, 'report', () => saveTaskReport(db, {

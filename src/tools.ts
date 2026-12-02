@@ -17,6 +17,7 @@ import { loadSessionPersona, readSessionPersonaResource, type PersonaRootOptions
 import { KNOWLEDGE_DRAFT_SESSION_CONSTRAINT, knowledgeDraftWriteMessage, planKnowledgeDraftWrite, withKnowledgeDraftHistory } from './shared/knowledgeDraftOverwrite.js'
 import { checkWorkspacePath } from './workspace-check.js'
 import { normalizeTags } from './shared/tags.js'
+import { isReportPeriodCode, reportPeriodLabel, REPORT_PERIOD_CODES } from './shared/reportPeriod.js'
 
 function text(value: string): ContentBlock[] {
   return [{ type: 'text', text: value }]
@@ -643,13 +644,13 @@ export function submitReportTool(db: DatabaseSync) {
   return defineTool({
     name: 'workbench_submit_report',
     description:
-      '个人工作台日报/周报工具：提交 AI 生成的日报或周报草稿，只写 pending 草稿，由用户在工作台确认后才保存。' +
-      'period_code 为 day 或 week；period_start 为周期第一天（YYYY-MM-DD）；summary_md 为 Markdown 正文；stats 可选统计数字。' +
-      '同一会话重复提交同一周期会更新同一草稿。',
+      '个人工作台报告工具：提交 AI 生成的日/周/月/季/年报草稿，只写 pending 草稿，由用户在工作台确认后才保存。' +
+      'period_code 为 day、week、month、quarter 或 year；period_start 为周期第一天（YYYY-MM-DD）；summary_md 为 Markdown 正文；stats 可选统计数字。' +
+      '同一会话重复提交同一周期会更新同一草稿。未确认不能下载 PPT。',
     parameters: {
       draft_id: { type: 'string', description: '已有报告草稿 id；修改后再次提交时传' },
-      period_code: { type: 'string', required: true, description: 'day=日报，week=周报' },
-      period_start: { type: 'string', required: true, description: '周期开始日期 YYYY-MM-DD（日报=当天，周报=周一）' },
+      period_code: { type: 'string', required: true, description: 'day=日报，week=周报，month=月报，quarter=季报，year=年报' },
+      period_start: { type: 'string', required: true, description: '周期开始日期 YYYY-MM-DD（日报=当天，周报=周一，月报=1 日，季报=1/4/7/10 月 1 日，年报=1 月 1 日）' },
       title: { type: 'string', required: true, description: '报告标题' },
       summary_md: { type: 'string', required: true, description: 'Markdown 报告正文' },
       stats: { type: 'json', description: '可选统计：{completed, created, focus...}' },
@@ -660,7 +661,7 @@ export function submitReportTool(db: DatabaseSync) {
     },
     async execute(args: Record<string, unknown>, exec: { agent?: { session?: { id?: string } } }) {
       const periodCode = str(args.period_code)
-      if (periodCode !== 'day' && periodCode !== 'week') return '错误：period_code 必须是 day 或 week'
+      if (!isReportPeriodCode(periodCode)) return `错误：period_code 必须是 ${REPORT_PERIOD_CODES.join('、')}`
       const periodStart = str(args.period_start)
       if (periodStart === undefined || !PLAN_DATE_RE.test(periodStart)) return '错误：period_start 必须是 YYYY-MM-DD 格式'
       const title = str(args.title)
@@ -685,7 +686,7 @@ export function submitReportTool(db: DatabaseSync) {
       const draft = existing !== undefined
         ? updateDraft(db, existing.id, payload)
         : createDraft(db, { kindCode: 'report', sessionId, payload })
-      return `报告草稿已保存（id=${draft?.id}，${periodCode === 'day' ? '日报' : '周报'} ${periodStart}），等待用户在工作台确认后才会保存。请勿声称报告已生成。`
+      return `报告草稿已保存（id=${draft?.id}，${reportPeriodLabel(periodCode)} ${periodStart}），等待用户在工作台确认后才会保存。请勿声称报告已生成。`
     },
   })
 }

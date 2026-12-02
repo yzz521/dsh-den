@@ -551,7 +551,7 @@ function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; clos
     reportSubTab, currentReport, reportSession, reportAnchor, reportIsFuture,
     pickedPlan, addingPlanTaskId, dayTab, dayPanel, planPromptFor,
   } = day
-  const { addTaskToPlan, patchPlanItem, savePlan, clearPlan, deleteReport, setDayTab, setReportSubTab } = day.actions
+  const { addTaskToPlan, patchPlanItem, savePlan, clearPlan, deleteReport, downloadReport, setDayTab, setReportSubTab } = day.actions
   // AI 会话域（D17/P6-3）：12 项 state + 1 个 ref（`promptResolveRef`）+ 9 个动作已收进
   // hooks/useWorkbenchAISessions.ts。
   // ⚠️ 落点必须在 `day`（日期域的 `planPromptFor` / `todayPlan` / `pickedPlan`）之后、
@@ -666,6 +666,7 @@ function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; clos
       sessionActive: reportSession !== null,
       onGenerate: () => void startAISession('report', null, `${reportSubTab}:${reportAnchor}`),
       onDelete: () => { if (currentReport !== null) void deleteReport(currentReport) },
+      onDownload: () => { if (currentReport !== null) void downloadReport(currentReport) },
     },
   }
 

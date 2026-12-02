@@ -15,9 +15,10 @@ import {
   ensureRecurringInstances, getDailyPlan, getDictionary, getTask, listTasks, localDateString,
   type ReportPeriodCode, type TaskInput,
 } from '../../db/repo.js'
+import { reportPeriodBounds } from '../../shared/reportPeriod.js'
 import { normalizeTags } from '../../shared/tags.js'
 
-export { isLoopbackRequest, readJsonBody, writeJson } from '../http.js'
+export { isLoopbackRequest, readJsonBody, writeDownload, writeJson } from '../http.js'
 
 /** 「预计耗时」落库时的合法区间。上界与 `dailyCapacityMinutes` 一致。 */
 export const MIN_ESTIMATE_MINUTES = 1
@@ -132,13 +133,9 @@ export function todayRange(now: Date): { start: string; end: string } {
 export const PERIOD_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export function periodRange(periodCode: ReportPeriodCode, periodStart: string): { start: string; end: string } | undefined {
-  if (!PERIOD_DATE_RE.test(periodStart)) return undefined
-  const [y, m, d] = periodStart.split('-').map(Number)
-  const start = new Date(y, m - 1, d)
-  if (Number.isNaN(start.getTime())) return undefined
-  const end = new Date(start)
-  end.setDate(end.getDate() + (periodCode === 'day' ? 1 : 7))
-  return { start: start.toISOString(), end: end.toISOString() }
+  const bounds = reportPeriodBounds(periodCode, periodStart)
+  if (bounds === undefined) return undefined
+  return { start: bounds.start.toISOString(), end: bounds.end.toISOString() }
 }
 
 export function reportContext(db: DatabaseSync, periodCode: ReportPeriodCode, periodStart: string): Record<string, unknown> | undefined {

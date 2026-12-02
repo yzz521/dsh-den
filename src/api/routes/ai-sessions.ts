@@ -5,7 +5,12 @@
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
 import type { DatabaseSync } from 'node:sqlite'
 import { getAiSession, registerAiSession } from '../../db/repo.js'
+import { isReportSessionScope } from '../../shared/reportPeriod.js'
 import { AI_SESSIONS_PREFIX, isLoopbackRequest, pathSegments, PERIOD_DATE_RE, readJsonBody, requireCode, writeJson } from './helpers.js'
+
+function anchorMustBeDate(scopeCode: string): boolean {
+  return scopeCode === 'daily_plan' || isReportSessionScope(scopeCode)
+}
 
 export function makeAiSessionRoutes(db: DatabaseSync): WebRoute[] {
   return [
@@ -24,7 +29,7 @@ export function makeAiSessionRoutes(db: DatabaseSync): WebRoute[] {
           if (scopeCode === null || scopeCode === '') return writeJson(res, 400, { error: 'scope_code is required' })
           if (anchor === null || anchor === '') return writeJson(res, 400, { error: 'anchor is required' })
           requireCode(db, 'ai_session_scope', scopeCode, 'scope_code')
-          if (['daily_plan', 'day_report', 'week_report'].includes(scopeCode) && !PERIOD_DATE_RE.test(anchor)) return writeJson(res, 400, { error: 'anchor must be YYYY-MM-DD' })
+          if (anchorMustBeDate(scopeCode) && !PERIOD_DATE_RE.test(anchor)) return writeJson(res, 400, { error: 'anchor must be YYYY-MM-DD' })
           return writeJson(res, 200, { ok: true, session: getAiSession(db, scopeCode, anchor) ?? null })
         }
         if (method === 'POST') {
@@ -35,7 +40,7 @@ export function makeAiSessionRoutes(db: DatabaseSync): WebRoute[] {
           const sessionId = typeof body.sessionId === 'string' ? body.sessionId : undefined
           if (scopeCode === undefined || anchor === undefined || anchor === '' || sessionId === undefined || sessionId.trim() === '') return writeJson(res, 400, { error: 'scopeCode, anchor and sessionId are required' })
           requireCode(db, 'ai_session_scope', scopeCode, 'scope_code')
-          if (['daily_plan', 'day_report', 'week_report'].includes(scopeCode) && !PERIOD_DATE_RE.test(anchor)) return writeJson(res, 400, { error: 'anchor must be YYYY-MM-DD' })
+          if (anchorMustBeDate(scopeCode) && !PERIOD_DATE_RE.test(anchor)) return writeJson(res, 400, { error: 'anchor must be YYYY-MM-DD' })
           return writeJson(res, 201, { ok: true, session: registerAiSession(db, {
             scopeCode,
             anchor,

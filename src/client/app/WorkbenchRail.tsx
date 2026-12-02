@@ -5,10 +5,11 @@
  * 也不直接调 fetch —— 与其它视图层同一纪律（D17）。
  */
 import type { WorkbenchAssembly } from './assembly.js'
+import type { WorkbenchView } from './contracts.js'
 import { Icon } from '../components/Icon.js'
 import { useI18n } from '../i18n.js'
 
-const NAV: Array<{ view: string; label: string; icon: 'today' | 'calendar' | 'list' | 'book' | 'idea' }> = [
+const NAV: Array<{ view: WorkbenchView; label: string; icon: 'today' | 'calendar' | 'list' | 'book' | 'idea' }> = [
   { view: 'today', label: '今日', icon: 'today' },
   { view: 'calendar', label: '日历', icon: 'calendar' },
   { view: 'list', label: '任务', icon: 'list' },

@@ -114,6 +114,10 @@ export function TaskListView({ model, dictOf, dicts, selectedId, pending, childr
                 <button className="wb-btn" onClick={() => model.actions.toggleSortDir()} title={model.sortDir === 'asc' ? t('当前升序，点击切换为降序') : t('当前降序，点击切换为升序')}>
                   {model.sortDir === 'asc' ? t('↑ 升序') : t('↓ 降序')}
                 </button>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--dsw-alias-label-secondary)' }}>
+                  <input type="checkbox" checked={model.hideDone} onChange={() => model.actions.toggleHideDone()} />
+                  {t('隐藏已完成')}
+                </label>
                 <span style={{ fontSize: 12, color: 'var(--dsw-alias-label-secondary)' }}>{t('共 {n} 条', { n: countTaskTree(model.visibleTree) })}</span>
                 <div style={{ flex: 1 }} />
                 <button className="wb-btn" disabled={isTaskFilterEmpty(model.filter)} onClick={() => model.actions.clearFilter()}><Icon name="refresh" />{t('清空')}</button>
@@ -126,6 +130,7 @@ export function TaskListView({ model, dictOf, dicts, selectedId, pending, childr
                 {!model.archivedMode && model.sourceEmpty && model.projectFilter !== INBOX && model.projectFilter !== ALL && <div className="wb-empty">{t('这个项目下还没有任务，点“快速录入”或“新建”开始')}</div>}
                 {!model.archivedMode && model.sourceEmpty && model.projectFilter === ALL && <div className="wb-empty">{t('还没有任务，点“快速录入”或“新建”开始')}</div>}
                 {!isTaskFilterEmpty(model.filter) && model.visibleTree.length === 0 && <div className="wb-empty">{t('没有符合条件的任务，点“清空”恢复完整列表')}</div>}
+                {model.hideDone && isTaskFilterEmpty(model.filter) && !model.sourceEmpty && model.visibleTree.length === 0 && <div className="wb-empty">{t('已完成的任务已隐藏。关掉「隐藏已完成」可以重新看到它们。')}</div>}
               </div>
     </>
   )

@@ -3,6 +3,7 @@
  * 前后端 HTTP 契约在 src/shared/contracts.ts；这里只放客户端渲染用的行数据形状。
  */
 import type { PromptContentPart } from './quickAttachments.js'
+import type { ReportPeriodCode } from '../shared/reportPeriod.js'
 
 export type { PromptContentPart }
 
@@ -87,7 +88,7 @@ export interface DailyPlanView {
   readable?: boolean
   diagnostics?: string[]
 }
-export interface TaskReportView { id: string; periodCode: 'day' | 'week'; periodStart: string; title: string; summaryMd: string; stats: Record<string, unknown>; sessionId: string | null; createdAt: string; updatedAt: string }
+export interface TaskReportView { id: string; periodCode: ReportPeriodCode; periodStart: string; title: string; summaryMd: string; stats: Record<string, unknown>; sessionId: string | null; createdAt: string; updatedAt: string }
 
 // 提醒相关类型来自共享契约（前后端单一事实来源），此处不再重复定义。
 export interface KnowledgeEntry { id: string; kindCode: string; title: string; contentMd: string; tags: string[]; sourceTaskId: string | null; sourceSessionId: string | null; sourceReviewId: string | null; fileLink: string | null; createdAt: string; updatedAt: string }

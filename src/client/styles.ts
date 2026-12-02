@@ -1381,4 +1381,18 @@ export const WORKBENCH_CSS = `${tokenLayerCss()}\n${toWorkbenchTokens(RAW_CSS)}
   [data-dsh-personal-workbench-view] .wb-detail { border-left:0; border-top:1px solid var(--wb-line); }
   .wb-rail { flex-basis:56px; width:56px; }
 }
+/* 悬浮录入：portal 到宿主 overlay，不带 view 属性（那条属性在面板外会被门控藏掉）。
+   right/bottom 由 placeFloatingIntake() 写成内联样式。z-index 高于快速录入弹窗，
+   这样弹窗开着时再点一次按钮仍能收起。pointer-events 必须自己打开：宿主 overlay 会继承 none。 */
+.wb-float-intake {
+  position: fixed; z-index: 360; width: 48px; height: 48px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid color-mix(in srgb, var(--wb-state-business-primary) 42%, transparent);
+  background: var(--wb-bg-layer-2); color: var(--wb-state-business-primary);
+  box-shadow: 0 10px 28px rgba(0,0,0,.28); cursor: pointer; pointer-events: auto;
+}
+.wb-float-intake:hover { background: color-mix(in srgb, var(--wb-state-business-primary) 14%, var(--wb-bg-layer-2)); }
+.wb-float-intake[aria-pressed='true'] { background: var(--wb-state-business-primary); color: #fff; }
+.wb-float-intake:focus-visible { outline: 2px solid var(--wb-state-business-primary); outline-offset: 2px; }
+.wb-float-intake svg { width: 18px; height: 18px; }
 `

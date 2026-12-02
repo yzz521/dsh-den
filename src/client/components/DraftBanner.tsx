@@ -23,6 +23,7 @@ import type { DraftConfirmProblemView, DraftView } from '../../shared/contracts.
 import type { ExpertInstallResult } from '../../shared/expert.js'
 import { ExpertDraftBody } from './ExpertDraftBody.js'
 import { useI18n } from '../i18n.js'
+import { isReportPeriodCode, reportPeriodLabel } from '../../shared/reportPeriod.js'
 import {
   expertDraftButtons,
   isExpertDraft,
@@ -771,7 +772,8 @@ function describeDraft(draft: DraftView, kindName: (kind: string, code: string) 
   }
 
   if (draft.kindCode === 'report') {
-    const period = payload.periodCode === 'week' ? t('周报') : t('日报')
+    const periodCode = String(payload.periodCode ?? '')
+    const period = isReportPeriodCode(periodCode) ? t(reportPeriodLabel(periodCode)) : t('日报')
     const stats = typeof payload.stats === 'object' && payload.stats !== null ? payload.stats as Record<string, unknown> : undefined
     return {
       title: <>📄 {t('报告草稿待确认（{period} {date}）', { period, date: String(payload.periodStart ?? '') })}</>,

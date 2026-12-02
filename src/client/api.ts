@@ -84,3 +84,19 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}（${path}）`)
   return body as T
 }
+
+/** 下载服务端已经生成的文件。非 2xx 仍读 JSON 错误，不把错误页当成文件存下来。 */
+export async function apiBlob(path: string): Promise<Blob> {
+  let res: Response
+  try {
+    res = await fetchWithRetry(path)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`无法连接工作台服务（${path}）：${detail}。服务可能正在重启，稍后重试即可。`)
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}（${path}）`)
+  }
+  return res.blob()
+}

@@ -39,6 +39,10 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { api } from '../api.js'
 import { localDateString } from '../format.js'
 import {
+  parseReportSessionText, reportAssistantPrompt, reportScopeCode, reportSessionTitle,
+  type ReportPeriodCode,
+} from '../../shared/reportPeriod.js'
+import {
   INHERIT_PERSONA, decidePersonaReuse, personaIdToBind,
   type PersonaBindingView, type PersonaSelection,
 } from '../personaPicker.js'
@@ -657,14 +661,15 @@ export function useWorkbenchAISessions(input: UseWorkbenchAISessionsInput): UseW
        * （列表只在选择器里读过），而 `personaSelectionLabel` 在没有列表时会给出
        * "（已不在角色库里）"这种**会误导人的**文案 —— 宁可用 id，也不要一句假话。
        */
-      const baseTitle = mode === 'idea_association' ? '点子关联' : mode === 'idea_brainstorm' ? '点子头脑风暴' : mode === 'knowledge_doc' ? `知识总结：${docContext?.name ?? '本地文档'}` : mode === 'report' ? `${text.startsWith('week:') ? '周报' : '日报'}：${text.split(':')[1] ?? ''}` : mode === 'plan' ? `AI 计划：${planAnchor.slice(5)}` : mode === 'clarify' ? `澄清：${clarifyText === '' ? '附件任务' : clarifyText.slice(0, 24)}` : mode === 'consult' ? `协助：${task?.title.slice(0, 24)}` : mode === 'breakdown' ? `拆解：${task?.title.slice(0, 24)}` : mode === 'review' ? `复盘：${task?.title.slice(0, 24)}` : `执行：${task?.title.slice(0, 24)}`
+      const parsedReport = mode === 'report' ? parseReportSessionText(text) : undefined
+      const baseTitle = mode === 'idea_association' ? '点子关联' : mode === 'idea_brainstorm' ? '点子头脑风暴' : mode === 'knowledge_doc' ? `知识总结：${docContext?.name ?? '本地文档'}` : mode === 'report' ? (parsedReport !== undefined ? reportSessionTitle(parsedReport.periodCode, parsedReport.periodStart) : '报告') : mode === 'plan' ? `AI 计划：${planAnchor.slice(5)}` : mode === 'clarify' ? `澄清：${clarifyText === '' ? '附件任务' : clarifyText.slice(0, 24)}` : mode === 'consult' ? `协助：${task?.title.slice(0, 24)}` : mode === 'breakdown' ? `拆解：${task?.title.slice(0, 24)}` : mode === 'review' ? `复盘：${task?.title.slice(0, 24)}` : `执行：${task?.title.slice(0, 24)}`
       const sessionTitle = personaId === '' ? baseTitle : `${baseTitle} · 角色 ${personaId}`
       await sessionRef.session.rename(sessionTitle).catch(() => undefined)
-      let reportContextText = ''
+      let reportPrompt = ''
       if (mode === 'report') {
-        const [periodCode, periodStart] = text.split(':')
-        const contextRes = await api<{ context: Record<string, unknown> }>(`/api/workbench/reports/context?period_code=${encodeURIComponent(periodCode)}&period_start=${encodeURIComponent(periodStart)}`)
-        reportContextText = JSON.stringify(contextRes.context, null, 2)
+        if (parsedReport === undefined) throw new Error('报告周期无法识别，没有发送报告请求。')
+        const contextRes = await api<{ context: Record<string, unknown> }>(`/api/workbench/reports/context?period_code=${encodeURIComponent(parsedReport.periodCode)}&period_start=${encodeURIComponent(parsedReport.periodStart)}`)
+        reportPrompt = reportAssistantPrompt(parsedReport.periodCode, parsedReport.periodStart, JSON.stringify(contextRes.context, null, 2))
       }
       /**
        * 当日候选：**唯一实现**在 `shared/dailyPlanPolicy.ts#planCandidates()`（经
@@ -717,7 +722,7 @@ export function useWorkbenchAISessions(input: UseWorkbenchAISessionsInput): UseW
         : mode === 'knowledge_doc'
         ? docPrompt
         : mode === 'report'
-        ? `你是“个人工作台”的日报/周报助手。请根据下面 JSON 数据生成一份 Markdown 报告，然后调用 workbench_submit_report。\n\n报告周期：${text.split(':')[0]}（period_start=${text.split(':')[1] ?? ''}）\n数据：\n${reportContextText}\n\n要求：\n- 结构：今日/本周概览 → 已完成 → 进行中/风险 → 明日/下周建议\n- 只依据给定数据，不要编造；数据不足时如实说明\n- title 简洁；summary_md 用 Markdown；stats 可附 {completed, created} 等数字\n- 只提交草稿，不要修改任务，不要执行任务。`
+        ? reportPrompt
         : mode === 'plan'
         ? planPrompt
         : mode === 'clarify'
@@ -807,8 +812,8 @@ export function useWorkbenchAISessions(input: UseWorkbenchAISessionsInput): UseW
         await api('/api/workbench/ai-sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scopeCode: 'daily_plan', anchor: planAnchor, sessionId: id, workspace: workspaceId }) })
       }
       if (mode === 'report') {
-        const [periodCode, periodStart] = text.split(':')
-        await api('/api/workbench/ai-sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scopeCode: periodCode === 'week' ? 'week_report' : 'day_report', anchor: periodStart, sessionId: id, workspace: workspaceId }) })
+        if (parsedReport === undefined) throw new Error('报告周期无法识别，没有登记报告会话。')
+        await api('/api/workbench/ai-sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scopeCode: reportScopeCode(parsedReport.periodCode), anchor: parsedReport.periodStart, sessionId: id, workspace: workspaceId }) })
       }
       if (mode === 'idea_association' || mode === 'idea_brainstorm') {
         await api('/api/workbench/ai-sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scopeCode: mode, anchor: text, sessionId: id, workspace: workspaceId }) })
@@ -862,11 +867,25 @@ export function useWorkbenchAISessions(input: UseWorkbenchAISessionsInput): UseW
   ): Promise<{ kind: 'reuse'; sessionId: string } | { kind: 'new'; notice: string }> => {
     const fresh = { kind: 'new' as const, notice: '' }
     if (mode !== 'plan' && mode !== 'report' && mode !== 'idea_association' && mode !== 'idea_brainstorm') return fresh
-    const [scopeCode, anchor] = mode === 'plan'
-      ? ['daily_plan', planAnchor]
-      : mode === 'idea_association' ? ['idea_association', text]
-        : mode === 'idea_brainstorm' ? ['idea_brainstorm', text]
-          : text.startsWith('week:') ? ['week_report', text.slice(5)] : ['day_report', text.slice(4)]
+    let reportPeriod: ReportPeriodCode | undefined
+    let scopeCode = ''
+    let anchor = ''
+    if (mode === 'plan') {
+      scopeCode = 'daily_plan'
+      anchor = planAnchor
+    } else if (mode === 'idea_association') {
+      scopeCode = 'idea_association'
+      anchor = text
+    } else if (mode === 'idea_brainstorm') {
+      scopeCode = 'idea_brainstorm'
+      anchor = text
+    } else {
+      const parsed = parseReportSessionText(text)
+      if (parsed === undefined) return fresh
+      reportPeriod = parsed.periodCode
+      scopeCode = reportScopeCode(parsed.periodCode)
+      anchor = parsed.periodStart
+    }
     let candidate = ''
     const existing = await api<{ session: { sessionId: string } | null }>(`/api/workbench/ai-sessions?scope_code=${scopeCode}&anchor=${anchor}`)
     if (existing.session !== null && aiSessionUsable(runtime, existing.session.sessionId)) {
@@ -880,10 +899,9 @@ export function useWorkbenchAISessions(input: UseWorkbenchAISessionsInput): UseW
       }
       if (shouldReuse) candidate = existing.session.sessionId
     }
-    if (candidate === '' && mode === 'report') {
+    if (candidate === '' && reportPeriod !== undefined) {
       // 旧版本生成的报告可能还没有登记会话：直接复用报告里的 session_id。
-      const periodCode = text.startsWith('week:') ? 'week' : 'day'
-      const rep = await api<{ report: { sessionId?: string | null } | null }>(`/api/workbench/reports/${periodCode}/${anchor}`)
+      const rep = await api<{ report: { sessionId?: string | null } | null }>(`/api/workbench/reports/${reportPeriod}/${anchor}`)
       if (typeof rep.report?.sessionId === 'string' && rep.report.sessionId !== '' && aiSessionUsable(runtime, rep.report.sessionId)) candidate = rep.report.sessionId
     }
     if (candidate === '') return fresh

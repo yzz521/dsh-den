@@ -135,6 +135,26 @@ export function buildTaskTree<T extends TaskLike>(
   return walk(null)
 }
 
+/**
+ * 去掉 `statusCode === 'done'` 的节点。
+ *
+ * 未完成的父任务留下，它下面已完成的子任务去掉。
+ * 父任务自己已完成、但剪完之后还有子任务时，父任务仍留下，避免子任务没处挂。
+ * 已取消不是 done，不在这里处理；归档也不是状态码，不靠这个函数。
+ */
+export function hideDoneTaskTree<T extends { statusCode: string }>(roots: TaskTreeNode<T>[]): TaskTreeNode<T>[] {
+  const walk = (nodes: TaskTreeNode<T>[]): TaskTreeNode<T>[] => {
+    const out: TaskTreeNode<T>[] = []
+    for (const node of nodes) {
+      const children = walk(node.children)
+      if (node.task.statusCode === 'done' && children.length === 0) continue
+      out.push({ task: node.task, children })
+    }
+    return out
+  }
+  return walk(roots)
+}
+
 export function filterTaskTree<T>(roots: TaskTreeNode<T>[], keep: (task: T) => boolean): TaskTreeNode<T>[] {
   const walk = (nodes: TaskTreeNode<T>[]): TaskTreeNode<T>[] => {
     const out: TaskTreeNode<T>[] = []
@@ -165,8 +185,21 @@ export function countTasksByType<T extends TaskLike>(
   roots: TaskTreeNode<T>[],
   filter: TaskFilterState,
   typeCodes: readonly string[],
+  options?: { hideDone?: boolean },
 ): { byType: Record<string, number>; all: number } {
   const withoutType: TaskFilterState = { ...filter, typeCodes: [] }
+  if (options?.hideDone === true) {
+    // 每个页签按「切过去之后」的树计数：先套筛选（含该类型），再去掉已完成。
+    // 只计仍然符合筛选的行，父链上下文不计入，与开关关掉时的徽标口径一致。
+    const visible = (typeCodesFilter: string[]): number => {
+      const scoped: TaskFilterState = { ...filter, typeCodes: typeCodesFilter }
+      const hidden = hideDoneTaskTree(filterTaskTree(roots, (task) => matchesTaskFilter(task, scoped)))
+      return countTaskTreeBy(hidden, (task) => matchesTaskFilter(task, scoped))
+    }
+    const byType: Record<string, number> = {}
+    for (const code of typeCodes) byType[code] = visible([code])
+    return { byType, all: visible([]) }
+  }
   // 复用 countTaskTreeBy：条数口径与列表渲染（filterTaskTree + 同样的谓词）保持同一个实现
   const byType: Record<string, number> = {}
   for (const code of typeCodes) {

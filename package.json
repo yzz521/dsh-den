@@ -1,14 +1,14 @@
 {
-  "name": "dsh-den",
-  "version": "1.18.1",
+  "name": "dsh-workbench",
+  "version": "1.19.0",
   "description": "DSH 个人工作台（二开 fork）：日历 + 层级任务 + 项目层 + AI 澄清/拆解/执行/复盘 + 智能排序/日报周报 + 桌面提醒。基于 Dely0/dsh-personal-workbench 1.17.2，MIT。",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yzz521/dsh-den.git"
+    "url": "git+https://github.com/yzz521/dsh-workbench.git"
   },
-  "homepage": "https://github.com/yzz521/dsh-den#readme",
+  "homepage": "https://github.com/yzz521/dsh-workbench#readme",
   "bugs": {
-    "url": "https://github.com/yzz521/dsh-den/issues"
+    "url": "https://github.com/yzz521/dsh-workbench/issues"
   },
   "type": "module",
   "main": "./lib/index.js",
@@ -63,13 +63,13 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.0.4",
+    "@deepseek-ai/cordis-plugin-timer": "1.1.6",
     "@deepseek-ai/dsh-commands": "0.2.0-rc.2",
     "@deepseek-ai/dsh-host-webserver": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-system-prompt": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-tools": "0.2.0-rc.2",
-    "@deepseek-ai/cordis-plugin-timer": "1.1.6",
     "@deepseek-ai/dsh-llm": "^0.2.0-rc.2",
     "@deepseek-ai/dsh-scope": "0.2.0-rc.2",
+    "@deepseek-ai/dsh-system-prompt": "0.2.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.2.0-rc.2",
     "@types/node": "^24.13.3",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.1",
@@ -94,6 +94,7 @@
     "prepare": "pnpm build"
   },
   "dependencies": {
+    "pptxgenjs": "^4.0.1",
     "react": "^18.3.1",
     "yaml": "2.9.1"
   },

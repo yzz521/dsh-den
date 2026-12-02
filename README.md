@@ -248,6 +248,9 @@ dsh plugin --profile desktop add dsh-den
 
 升级同理：`dsh plugin --profile desktop add dsh-den@latest` 后重启。
 
+> 如果 `dsh plugin` 报 `ERR_PNPM_UNEXPECTED_STORE`（"pnpm now wants to use the store at .../store/v10"），说明 profile 的 `node_modules` 是**另一个 pnpm 大版本**装的。`dsh plugin` 内部用的是 PATH 上的 pnpm，所以先让 PATH 上出现匹配的版本再执行，例如：
+> `npm exec --package=pnpm@11.7.0 -- pnpm --version` 拿到 v11 后，用同样方式包装成 PATH 上的 `pnpm` 再跑 `dsh plugin`。
+
 ### 本机旧安装（1.17.2 时代装过官方包的机器）
 
 已经用"覆盖官方插件目录"方式装过的，直接覆盖构建产物即可（`dsh plugin add <本地路径>` 会因 pnpm store 版本不兼容报 `ERR_PNPM_UNEXPECTED_STORE`）：

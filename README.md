@@ -234,9 +234,23 @@ Licensed under [MIT](./LICENSE).
 - AI：`workbench_submit_task` / `workbench_update_task` 新增 `project` 参数（按**项目名**精确匹配，查不到会报错并列出现有项目）；新增只读工具 `workbench_list_projects`。建/改名/删项目只在界面做，AI 不建项目。
 - API：`/api/workbench/projects`（GET/POST/PATCH/DELETE）、任务列表支持 `?project_id=`、bootstrap 下发 `projects`。
 
-### 怎么装（本机实际做法）
+### 怎么装
 
 它与官方 `@dely0/dsh-personal-workbench` **不能共存**（工具名 / 路由前缀 / service id 全撞），只能替换。两个包同版本号，装的只有一套。
+
+```bash
+# 先卸掉官方包，再装这个（npm 上已有 1.18.0）
+dsh plugin --profile desktop remove @dely0/dsh-personal-workbench   # 若之前装过
+dsh plugin --profile desktop add dsh-den
+
+# 装完重启 DSH：插件启动时会把 workbench.db 迁移到 schema 20
+```
+
+升级同理：`dsh plugin --profile desktop add dsh-den@latest` 后重启。
+
+### 本机旧安装（1.17.2 时代装过官方包的机器）
+
+已经用"覆盖官方插件目录"方式装过的，直接覆盖构建产物即可（`dsh plugin add <本地路径>` 会因 pnpm store 版本不兼容报 `ERR_PNPM_UNEXPECTED_STORE`）：
 
 ```bash
 # 1) 备份（数据库 + 官方插件目录）
@@ -258,3 +272,17 @@ cp package.json cordis.patch.yml LICENSE* NOTICE-fork.md README.md \
 ```
 
 回滚：把 `plugin-official/` 拷回原路径，再用备份的 `workbench.db*` 覆盖回去。
+
+## 发布流程（自己发版时看）
+
+```bash
+# 1) 改版本号（package.json）→ 构建 → 测试
+pnpm build && pnpm test
+# 2) 发布。注意默认 registry 是淘宝镜像，必须显式指定；--ignore-scripts 跳过 prepare 里的 pnpm build
+npm publish --registry=https://registry.npmjs.org/ --ignore-scripts
+# 3) 账号开了 staged publishing，发布会先进暂存区：去
+#    npmjs.com → Settings → Staged Packages → Approve（要过 2FA）才真正上线
+git tag -a v<version> -m "..." && git push origin v<version>
+```
+
+未 approve 之前，registry 上只有占位版 `0.0.0-stage`（"Temporary package placeholder for staged publishing"），这是正常现象，不是发布失败。

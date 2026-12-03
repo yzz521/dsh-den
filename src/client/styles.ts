@@ -78,7 +78,9 @@ ${panelContainerCss({ view: VIEW_ATTR, official: OFFICIAL_ATTR, active: ACTIVE_A
 .wb-seg { display:inline-flex; align-items:center; gap:6px; border:none; background:transparent; color:var(--dsw-alias-label-secondary); padding:7px 16px; border-radius:8px; cursor:pointer; font:inherit; font-weight:600; font-size:13.5px; }
 .wb-seg svg { width:15px; height:15px; }
 .wb-seg.on { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4f8ef7) 14%, transparent); color:var(--dsw-alias-label-primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary, #4f8ef7) 32%, transparent); }
-.wb-sub-segmented { padding:2px; }
+/* 报告周期（日报/周报/月报/季报/年报）文案带日期，一行排不下。
+   不换行时后几个按钮被挤出面板，看起来像没有月报季报年报。 */
+.wb-sub-segmented { display:flex; flex-wrap:wrap; max-width:100%; padding:2px; }
 .wb-sub-segmented .wb-seg { padding:6px 14px; font-size:12.5px; }
 .wb-sub-segmented .count { min-width:17px; height:17px; padding:0 5px; border-radius:9px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4f8ef7) 14%, transparent); color: var(--dsw-alias-label-primary); font-size:11px; display:inline-flex; align-items:center; justify-content:center; }
 /* 日期面板的任务页签（计划/逾期/未排期 + 已完成/报告）与下方内容之间必须留呼吸。

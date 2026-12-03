@@ -27,7 +27,7 @@ import { ALL } from '../components/TabBar.js'
 import { INBOX } from '../hooks/useTaskListModel.js'
 import { useI18n } from '../i18n.js'
 
-export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
+export function WorkbenchDialogs(props: WorkbenchAssembly & { globalBall?: boolean }): JSX.Element {
   const { t } = useI18n()
   const tagSuggestions = useMemo(() => collectTagCounts(props.data.tasks).map((entry) => entry.tag), [props.data.tasks])
   const { modelModalityTable, quickModelSelection, quickPersona, selectedSkills, skillCatalog, skillProblem, skillsAvailable, skillsLoading } = props.ai
@@ -50,7 +50,7 @@ export function WorkbenchDialogs(props: WorkbenchAssembly): JSX.Element {
   const { applyWorkspaceDir, forms, loadModelModalityTable, openDirPicker, pendingCount, reparentCandidates, runtime, saveEditDraft, workspaceChoices } = props
   return (
     <>
-      <FloatingIntakeButton open={showQuick} onOpen={props.openQuickEntry} onClose={closeIntake} />
+      <FloatingIntakeButton open={showQuick} onOpen={props.openQuickEntry} onClose={closeIntake} suspended={props.globalBall === true} />
       {showQuick && (
         <Modal
           title={<><Icon name="sparkles" />{t('快速录入')}</>}

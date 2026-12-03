@@ -85,3 +85,21 @@ export function overlayMountContainer(doc: Document = document): HTMLElement {
   }
   return shouldMountOnOverlayHost(facts) ? host as HTMLElement : body
 }
+
+/**
+ * 悬浮按钮的挂载点。
+ *
+ * 弹窗可以在 overlay 带 transform / contain 时退回 body，坐标仍相对视口。
+ * 按钮不行：body 上的 fixed 会被宿主 overlay（z-index 约 1000）整层盖住，
+ * 桌宠还在，录入球看不见。overlay 在就挂进去；right/bottom 相对这一层仍然贴右下角。
+ */
+export function floatingButtonMount(doc: Document = document): HTMLElement {
+  const body = doc.body
+  const fallback = body ?? (doc.documentElement as HTMLElement)
+  const host = doc.querySelector(SHELL_OVERLAY_SELECTOR)
+  if (!(host instanceof HTMLElement) || !host.isConnected) return fallback
+  if (body !== null && !body.contains(host)) return fallback
+  const view = doc.defaultView
+  if (view !== null && view.getComputedStyle(host).display === 'none') return fallback
+  return host
+}

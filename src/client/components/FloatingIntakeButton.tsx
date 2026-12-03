@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon.js'
 import { useI18n } from '../i18n.js'
-import { overlayMountContainer } from '../overlayMount.js'
+import { floatingButtonMount } from '../overlayMount.js'
 import {
   AUTHOR_LANE_HEIGHT,
   FLOATING_INTAKE_MARGIN,
@@ -22,6 +22,8 @@ import {
 
 /** 只量宿主输入卡片的盒子，不拿它当挂载点。属性名来自宿主 InputBar，没有就当没有这张卡片。 */
 const COMPOSER_CARD = '[data-composer-card]'
+/** 桌宠默认也贴右下角。量到它就把录入球抬到它上方，避免叠在一起。 */
+const PET_ROOT = '.dsh-pet-root'
 
 const REST: FloatingIntakePlacement = {
   right: FLOATING_INTAKE_MARGIN,
@@ -47,6 +49,8 @@ function readPlacement(): FloatingIntakePlacement {
   if (dock !== null) obstacles.push(dock)
   const composer = boxOf(document.querySelector(COMPOSER_CARD))
   if (composer !== null) obstacles.push(composer)
+  const pet = boxOf(document.querySelector(PET_ROOT))
+  if (pet !== null) obstacles.push(pet)
   return placeFloatingIntake({
     viewportWidth: viewport.width,
     viewportHeight: viewport.height,
@@ -56,11 +60,13 @@ function readPlacement(): FloatingIntakePlacement {
   })
 }
 
-export function FloatingIntakeButton({ open, onOpen, onClose }: {
+export function FloatingIntakeButton({ open, onOpen, onClose, suspended = false }: {
   open: boolean
   onOpen: () => void
   onClose: () => void
-}): JSX.Element {
+  /** 全局球已经浮在所有软件上时，窗口里这份就让开。 */
+  suspended?: boolean
+}): JSX.Element | null {
   const { t } = useI18n()
   const [place, setPlace] = useState<FloatingIntakePlacement>(REST)
 
@@ -73,6 +79,7 @@ export function FloatingIntakeButton({ open, onOpen, onClose }: {
         setPlace((prev) => (prev.right === next.right && prev.bottom === next.bottom && prev.because === next.because ? prev : next))
         api.watch(document.querySelector('.wb-dock'))
         api.watch(document.querySelector(COMPOSER_CARD))
+        api.watch(document.querySelector(PET_ROOT))
       },
       watch(element: Element | null): void {
         if (!(element instanceof HTMLElement) || typeof ResizeObserver === 'undefined' || watched.has(element)) return
@@ -86,7 +93,7 @@ export function FloatingIntakeButton({ open, onOpen, onClose }: {
     const styleObserver = new MutationObserver(api.measure)
     styleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
     const childObserver = new MutationObserver(api.measure)
-    childObserver.observe(overlayMountContainer(), { childList: true })
+    childObserver.observe(floatingButtonMount(), { childList: true })
     return () => {
       window.removeEventListener('resize', api.measure)
       styleObserver.disconnect()
@@ -100,6 +107,7 @@ export function FloatingIntakeButton({ open, onOpen, onClose }: {
     <button
       type="button"
       className="wb-float-intake"
+      data-wb-float-intake=""
       style={{ right: place.right, bottom: place.bottom }}
       aria-pressed={open}
       aria-label={label}
@@ -113,6 +121,7 @@ export function FloatingIntakeButton({ open, onOpen, onClose }: {
       <Icon name="sparkles" size={18} />
     </button>
   )
+  if (suspended) return null
   if (typeof document === 'undefined') return button
-  return createPortal(button, overlayMountContainer())
+  return createPortal(button, floatingButtonMount())
 }

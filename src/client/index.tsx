@@ -97,6 +97,12 @@ async function loadModelModalityTable(): Promise<ReadonlyMap<string, readonly st
  * 表现为函数体变成裸语句 + `pnpm typecheck` 报 "Declaration or statement expected"。
  * 教训与规矩见本仓 skill §14：**切片/替换必须用唯一标记**，别用在文件里出现两次的字符串。
  */
+const panelBridge: { open?: () => void } = {}
+
+function openWorkbenchMainPanel(): void {
+  panelBridge.open?.()
+}
+
 function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; closePanel: () => void }): JSX.Element {
   // 导航域（D17/P6-1）：`view` / `setView` 已收进 hooks/useWorkbenchNavigation.ts（落点必须最早：
   // `useKnowledge` / `useIdeas` / `useTaskListModel` 都以 `activeView` 读它，`const` 没有提升）。
@@ -750,6 +756,28 @@ function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; clos
     // （原注释随它搬走：为什么每次打开都要拉一次技能目录）。
     resetClarifyPicker()
   }
+  const [globalBall, setGlobalBall] = useState(false)
+  const openQuickRef = useRef(openQuickEntry)
+  openQuickRef.current = openQuickEntry
+  useEffect(() => {
+    let alive = true
+    const timer = setInterval(() => {
+      void api<{ open?: boolean; ball?: boolean; action?: string }>('/api/workbench/global-intake')
+        .then((res) => {
+          if (!alive) return
+          const ready = res.ball === true
+          setGlobalBall((prev) => (prev === ready ? prev : ready))
+          if (res.open === true) {
+            if (res.action === 'panel' || res.action === 'calendar') {
+              openWorkbenchMainPanel()
+              if (res.action === 'calendar') setView('calendar')
+            } else openQuickRef.current()
+          }
+        })
+        .catch(() => undefined)
+    }, 800)
+    return () => { alive = false; clearInterval(timer) }
+  }, [])
   // 快速录入域（D17/P6-2）：`rememberQuickWorkspace` / `forgetQuickWorkspace`（两个写设置的点，
   // 走注入的 `setSettings`，设计 §5）与 `addQuickAttachments` / `removeQuickAttachment` /
   // `clearQuickAttachments` 及那条卸载时释放图片 object URL 的 effect，已收进
@@ -799,7 +827,7 @@ function WorkbenchApp({ runtime, closePanel }: { runtime: WorkbenchRuntime; clos
           <WorkbenchBody {...assembly} />
         </div>
         <WorkbenchOverlays {...assembly} />
-        <WorkbenchDialogs {...assembly} />
+        <WorkbenchDialogs {...assembly} globalBall={globalBall} />
         <ToastHost items={toasts} onDismiss={dismissToast} />
       </div>
     </I18nProvider>
@@ -1180,6 +1208,7 @@ let workbenchHost: {
   runtime: WorkbenchRuntime
   isOpen: () => boolean
   closePanel: () => void
+  openPanel?: () => void
   subscribe: (listener: () => void) => () => void
   /**
    * 只在"宿主面板状态不可读"时调用一次：把 App 改挂到自建常驻容器，
@@ -1730,10 +1759,12 @@ export function apply(ctx: unknown): () => void {
    * 把运行时依赖交给常驻组件；`subscribe` 用真正的选中态订阅，
    * 这样"关掉面板"时组件只是重新渲染成隐藏态，**不会被卸载**。
    */
+  panelBridge.open = () => setOpen(true)
   workbenchHost = {
     runtime,
     isOpen: () => open,
     closePanel: () => setOpen(false),
+    openPanel: () => setOpen(true),
     subscribe: (listener) => {
       /**
        * 两条来源都要订：① 本地开关变化（权威、不依赖宿主）；

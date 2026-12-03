@@ -1,0 +1,70 @@
+/* Mori desktop companion — import alongside the SVG-backed React component. */
+.pet-actor {
+  --pet-motion-scale: 1;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--pet-size, 280px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+}
+.pet-actor:focus-visible { outline: 2px solid rgba(221, 177, 112, .85); outline-offset: 5px; border-radius: 48%; }
+.pet-actor__art { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 52%; animation: pet-float 5.8s ease-in-out infinite; filter: drop-shadow(0 17px 23px rgba(48, 48, 53, .12)); }
+.pet-actor__art > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pet-actor #pet-orbit { transform-origin: 50% 50%; animation: pet-orbit 19s linear infinite; }
+.pet-actor #pet-sparkle { transform-box: fill-box; transform-origin: center; animation: pet-sparkle 4.8s ease-in-out infinite; }
+.pet-actor #pet-sparkle-small { transform-box: fill-box; transform-origin: center; animation: pet-twinkle 5.4s ease-in-out infinite; }
+
+/* One face is visible at a time. */
+.pet-actor .pet-face { opacity: 0; transition: opacity 180ms ease; }
+.pet-actor[data-state="idle"] #eyes-idle,
+.pet-actor[data-state="working"] #eyes-idle,
+.pet-actor[data-state="reminder"] #eyes-curious { opacity: 1; }
+.pet-actor[data-state="happy"] #eyes-happy,
+.pet-actor[data-state="completed"] #eyes-happy { opacity: 1; }
+.pet-actor[data-state="thinking"] #eyes-thinking { opacity: 1; }
+.pet-actor[data-state="sleeping"] #eyes-sleeping { opacity: 1; }
+.pet-actor[data-state="curious"] #eyes-curious { opacity: 1; }
+.pet-actor[data-state="blink"] #eyes-blink { opacity: 1; }
+
+/* State-specific motion. */
+.pet-actor[data-state="happy"] .pet-actor__art,
+.pet-actor[data-state="completed"] .pet-actor__art { animation: pet-happy-bounce 760ms cubic-bezier(.2,.85,.25,1) 1, pet-float 5.8s ease-in-out 760ms infinite; }
+.pet-actor[data-state="thinking"] .pet-actor__art { animation: pet-think 2.4s ease-in-out infinite; }
+.pet-actor[data-state="curious"] .pet-actor__art { animation: pet-curious 700ms cubic-bezier(.2,.75,.25,1) 1, pet-float 5.8s ease-in-out 700ms infinite; }
+.pet-actor[data-state="clicked"] .pet-actor__art { animation: pet-click 420ms cubic-bezier(.2,.9,.3,1) 1, pet-float 5.8s ease-in-out 420ms infinite; }
+.pet-actor[data-state="reminder"] .pet-actor__art { animation: pet-reminder 700ms ease-in-out 1, pet-float 5.8s ease-in-out 700ms infinite; }
+.pet-actor[data-state="sleeping"] .pet-actor__art { animation: pet-sleep 6s ease-in-out infinite; }
+.pet-actor[data-state="working"] #pet-orbit { animation-duration: 8s; opacity: .9; }
+.pet-actor[data-state="completed"] #pet-sparkle { animation: pet-celebrate 900ms ease-out 1; }
+.pet-actor[data-state="sleeping"] #pet-sparkle,
+.pet-actor[data-state="sleeping"] #pet-sparkle-small { opacity: 0; }
+.pet-actor:hover .pet-actor__art { filter: drop-shadow(0 20px 28px rgba(48, 48, 53, .17)) brightness(1.015); }
+.pet-actor:active .pet-actor__art { filter: drop-shadow(0 9px 15px rgba(48, 48, 53, .13)); }
+
+@keyframes pet-float { 0%,100% { transform: translateY(0) rotate(0deg) scale(1); } 50% { transform: translateY(-9px) rotate(.7deg) scale(1.006); } }
+@keyframes pet-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes pet-sparkle { 0%,100% { opacity: .72; transform: scale(.92) rotate(-5deg); } 50% { opacity: 1; transform: scale(1.08) rotate(5deg); } }
+@keyframes pet-twinkle { 0%,82%,100% { opacity: .25; transform: scale(.7); } 88% { opacity: .9; transform: scale(1.14); } }
+@keyframes pet-happy-bounce { 0% { transform: translateY(0) scale(1); } 28% { transform: translateY(-18px) scale(1.035,.965); } 55% { transform: translateY(2px) scale(.98,1.02); } 78% { transform: translateY(-5px) scale(1.01,.99); } 100% { transform: translateY(0) scale(1); } }
+@keyframes pet-think { 0%,100% { transform: translate(0,0) rotate(0deg); } 35% { transform: translate(3px,-4px) rotate(1.4deg); } 70% { transform: translate(-2px,-2px) rotate(-.8deg); } }
+@keyframes pet-curious { 0% { transform: rotate(0); } 42% { transform: rotate(5deg) translateX(5px); } 100% { transform: rotate(0); } }
+@keyframes pet-click { 0% { transform: scale(1); } 35% { transform: scale(.94,1.045); } 68% { transform: scale(1.035,.975); } 100% { transform: scale(1); } }
+@keyframes pet-reminder { 0%,100% { transform: rotate(0); } 18%,54% { transform: rotate(-3deg) translateX(-2px); } 36%,72% { transform: rotate(3deg) translateX(2px); } }
+@keyframes pet-sleep { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(3px) scale(.985); } }
+@keyframes pet-celebrate { 0% { opacity: .2; transform: scale(.5) rotate(-25deg); } 35% { opacity: 1; transform: scale(1.35) rotate(16deg); } 100% { opacity: .72; transform: scale(1) rotate(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-actor *, .pet-actor::before, .pet-actor::after { animation: none !important; transition: none !important; }
+}

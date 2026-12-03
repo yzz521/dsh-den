@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none" role="img" aria-labelledby="petTitle petDesc">
+  <title id="petTitle">Mori floating AI companion</title>
+  <desc id="petDesc">A softly rounded white ceramic robot with a glossy black glass face and warm glowing eyes.</desc>
+  <defs>
+    <linearGradient id="shell" x1="118" y1="132" x2="465" y2="445" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".22" stop-color="#F8F7F4"/>
+      <stop offset=".55" stop-color="#E8E9E8"/>
+      <stop offset=".78" stop-color="#C9D0D7"/>
+      <stop offset="1" stop-color="#F6F3EE"/>
+    </linearGradient>
+    <linearGradient id="shellEdge" x1="146" y1="145" x2="450" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".38" stop-color="#E9EEF1"/>
+      <stop offset=".72" stop-color="#AEBBC8"/>
+      <stop offset="1" stop-color="#F9F4EA"/>
+    </linearGradient>
+    <linearGradient id="shellFront" x1="175" y1="112" x2="412" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".38" stop-color="#F8F8F5"/>
+      <stop offset=".74" stop-color="#DDE2E5"/>
+      <stop offset="1" stop-color="#BFC9D0"/>
+    </linearGradient>
+    <linearGradient id="screenRim" x1="190" y1="178" x2="458" y2="385" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFDF8"/>
+      <stop offset=".28" stop-color="#BEC8D0"/>
+      <stop offset=".55" stop-color="#F7F6F1"/>
+      <stop offset=".8" stop-color="#8E9BA8"/>
+      <stop offset="1" stop-color="#E6E6E2"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="218" y1="179" x2="425" y2="391" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#20242C"/>
+      <stop offset=".25" stop-color="#101319"/>
+      <stop offset=".7" stop-color="#05070B"/>
+      <stop offset="1" stop-color="#171A20"/>
+    </linearGradient>
+    <radialGradient id="glassBloom" cx="0" cy="0" r="1" gradientTransform="matrix(158 132 -121 145 293 214)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42434A" stop-opacity=".52"/>
+      <stop offset=".48" stop-color="#252932" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#080A0F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FFF9DE"/>
+      <stop offset=".48" stop-color="#FFE2A0"/>
+      <stop offset="1" stop-color="#E8AD62"/>
+    </linearGradient>
+    <linearGradient id="goldStroke" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#FFF8D9"/>
+      <stop offset=".55" stop-color="#FFD994"/>
+      <stop offset="1" stop-color="#F2B968"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="70" y1="320" x2="504" y2="276" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF8E8" stop-opacity="0"/>
+      <stop offset=".26" stop-color="#FFF5E3" stop-opacity=".72"/>
+      <stop offset=".72" stop-color="#F4D7AC" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#FFF9EC" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="bodyShadow" x="54" y="60" width="510" height="500" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="18"/>
+      <feOffset dy="20"/>
+      <feColorMatrix values="0 0 0 0 0.20 0 0 0 0 0.23 0 0 0 0 0.28 0 0 0 .22 0"/>
+      <feBlend in2="SourceGraphic" result="shadow"/>
+      <feBlend in="SourceGraphic" in2="shadow"/>
+    </filter>
+    <filter id="softGlow" x="0" y="0" width="600" height="600" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="eyeGlow" x="0" y="0" width="600" height="600" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feColorMatrix in="blur" values="1 0 0 0 .96 0 1 0 0 .72 0 0 1 0 .42 0 0 0 1 0" result="tint"/>
+      <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="sparkleGlow" x="0" y="0" width="600" height="600" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="screenClip"><ellipse cx="329" cy="281" rx="146" ry="111" transform="rotate(-11 329 281)"/></clipPath>
+  </defs>
+
+  <!-- Fine orbit: an independent layer that can be hidden or animated. -->
+  <g id="pet-orbit" opacity=".78" transform="rotate(-8 300 300)">
+    <ellipse cx="292" cy="310" rx="220" ry="62" stroke="url(#orbit)" stroke-width="2.2"/>
+    <ellipse cx="292" cy="310" rx="220" ry="62" stroke="#FFF9EE" stroke-opacity=".18" stroke-width=".7" stroke-dasharray="2 13"/>
+  </g>
+
+  <g id="pet-character" transform="rotate(-8 300 300)">
+    <!-- soft cast shadow -->
+    <ellipse cx="300" cy="445" rx="144" ry="24" fill="#6E7884" opacity=".13" filter="url(#softGlow)"/>
+
+    <!-- rear ceramic shell -->
+    <path d="M112 284C101 204 147 132 223 104C304 74 399 91 453 151C504 208 507 293 471 359C432 430 349 467 261 450C176 434 122 375 112 284Z" fill="url(#shell)" stroke="#FDFCF9" stroke-width="5" filter="url(#bodyShadow)"/>
+    <path d="M126 275C122 202 165 145 229 120C294 94 377 101 429 147C470 183 489 234 481 289C469 369 401 425 320 438C250 450 181 421 145 365" stroke="url(#shellEdge)" stroke-width="9" stroke-linecap="round" opacity=".74"/>
+
+    <!-- left side ceramic ear / sensor -->
+    <g id="pet-side-ear">
+      <path d="M121 260C105 265 98 285 101 309L111 356C115 374 129 385 144 377C155 371 158 357 153 341L143 278C140 264 132 257 121 260Z" fill="url(#shellFront)" stroke="#FFFDF8" stroke-width="4"/>
+      <path d="M121 279C117 298 124 334 135 354" stroke="#D6DEE2" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M113 278C111 297 119 329 127 343" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".92"/>
+    </g>
+
+    <!-- top shell highlight -->
+    <path d="M208 116C246 93 296 88 336 99C354 104 354 115 335 121C294 134 248 146 214 141C196 138 193 126 208 116Z" fill="#FFFFFF" opacity=".68"/>
+    <path d="M225 120C252 107 287 101 316 105" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity=".92"/>
+    <ellipse cx="383" cy="139" rx="20" ry="8" transform="rotate(19 383 139)" fill="#C5CDD4" opacity=".38"/>
+    <ellipse cx="384" cy="135" rx="17" ry="5" transform="rotate(19 384 135)" fill="#FFFFFF" opacity=".88"/>
+
+    <!-- face bezel -->
+    <ellipse cx="329" cy="281" rx="158" ry="123" transform="rotate(-11 329 281)" fill="url(#screenRim)" stroke="#FFFDF9" stroke-width="5"/>
+    <ellipse cx="329" cy="281" rx="150" ry="116" transform="rotate(-11 329 281)" fill="#87939F" opacity=".28"/>
+    <ellipse cx="329" cy="281" rx="146" ry="111" transform="rotate(-11 329 281)" fill="url(#glass)" stroke="#252A31" stroke-width="2.5"/>
+    <ellipse cx="329" cy="281" rx="146" ry="111" transform="rotate(-11 329 281)" fill="url(#glassBloom)"/>
+
+    <!-- controlled glass reflections -->
+    <g clip-path="url(#screenClip)" opacity=".78">
+      <path d="M197 218C244 170 311 148 374 160" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="17" stroke-linecap="round"/>
+      <path d="M219 194C255 170 299 159 337 160" stroke="#FFFFFF" stroke-opacity=".18" stroke-width="5" stroke-linecap="round"/>
+      <path d="M389 361C421 344 447 315 457 280" stroke="#8794A4" stroke-opacity=".10" stroke-width="10" stroke-linecap="round"/>
+      <ellipse cx="242" cy="178" rx="48" ry="15" transform="rotate(-24 242 178)" fill="#FFFFFF" opacity=".04"/>
+    </g>
+    <path d="M193 247C202 207 230 174 267 157" stroke="#FFFFFF" stroke-opacity=".25" stroke-width="2.2" stroke-linecap="round"/>
+
+    <!-- Eyes: all facial states are separate SVG groups. CSS toggles their opacity. -->
+    <g id="eyes-idle" class="pet-face pet-face--idle" opacity="1" filter="url(#eyeGlow)">
+      <path d="M235 282C238 262 251 252 266 254C279 256 286 268 284 282" stroke="url(#goldGlow)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M365 261C370 242 383 233 397 237C411 241 416 253 411 267" stroke="url(#goldGlow)" stroke-width="9" stroke-linecap="round"/>
+    </g>
+    <g id="eyes-happy" class="pet-face pet-face--happy" opacity="0" filter="url(#eyeGlow)">
+      <path d="M231 280C242 258 264 253 283 272" stroke="url(#goldGlow)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M359 260C373 237 397 233 413 252" stroke="url(#goldGlow)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M295 322C311 332 328 332 344 322" stroke="#F2C77F" stroke-width="3.5" stroke-linecap="round" opacity=".28"/>
+    </g>
+    <g id="eyes-thinking" class="pet-face pet-face--thinking" opacity="0" filter="url(#eyeGlow)">
+      <path d="M238 279C241 265 252 257 266 259" stroke="url(#goldGlow)" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="394" cy="252" r="7" fill="#FFE7B5"/>
+      <circle cx="394" cy="252" r="15" stroke="#F9D89C" stroke-opacity=".24" stroke-width="3"/>
+      <path d="M328 307C340 303 350 304 359 310" stroke="#F2C77F" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+    </g>
+    <g id="eyes-sleeping" class="pet-face pet-face--sleeping" opacity="0">
+      <path d="M230 276C245 290 267 292 284 278" stroke="url(#goldGlow)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M360 257C375 271 397 272 413 258" stroke="url(#goldGlow)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M297 322C309 326 322 326 334 322" stroke="#F2C77F" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="eyes-curious" class="pet-face pet-face--curious" opacity="0" filter="url(#eyeGlow)">
+      <ellipse cx="263" cy="268" rx="10" ry="14" fill="url(#goldGlow)"/>
+      <ellipse cx="394" cy="249" rx="10" ry="14" fill="url(#goldGlow)"/>
+      <path d="M300 319C313 327 327 327 340 319" stroke="#F2C77F" stroke-width="3" stroke-linecap="round" opacity=".42"/>
+    </g>
+    <g id="eyes-blink" class="pet-face pet-face--blink" opacity="0">
+      <path d="M232 275H284" stroke="url(#goldGlow)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M361 255H411" stroke="url(#goldGlow)" stroke-width="8" stroke-linecap="round"/>
+    </g>
+
+    <!-- lower vent and cheek rim -->
+    <path d="M301 433C324 441 350 439 369 429" stroke="#A7B3BD" stroke-width="5" stroke-linecap="round" opacity=".58"/>
+    <path d="M311 429C326 432 343 429 354 424" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".88"/>
+    <path d="M420 391C438 376 452 354 458 331" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".46"/>
+  </g>
+
+  <!-- small warm floating accent; independently toggleable -->
+  <g id="pet-sparkle" filter="url(#sparkleGlow)" transform="translate(463 104)">
+    <path d="M0 -27C5 -8 9 -4 28 0C9 4 5 8 0 27C-5 8 -9 4 -28 0C-9 -4 -5 -8 0 -27Z" fill="url(#goldStroke)" stroke="#FFF9DE" stroke-width="2"/>
+    <circle cx="0" cy="0" r="4" fill="#FFFDF3"/>
+  </g>
+  <g id="pet-sparkle-small" opacity=".72" transform="translate(116 188)">
+    <path d="M0 -9C2 -3 3 -2 10 0C3 2 2 3 0 9C-2 3 -3 2 -10 0C-3 -2 -2 -3 0 -9Z" fill="#F7D99E"/>
+  </g>
+</svg>

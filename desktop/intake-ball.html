@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>小助手</title>
+<link rel="stylesheet" href="mori/assets/pet-character.css" />
+<link rel="stylesheet" href="mori/assets/pet-panel.css" />
+<style>
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    user-select: none; color: #1c1c1e;
+  }
+  #stage {
+    height: 100%; box-sizing: border-box; padding: 10px 12px 16px;
+    display: flex; flex-direction: row; align-items: flex-end; justify-content: flex-start; gap: 18px;
+  }
+  [data-hit] { pointer-events: auto; }
+
+  .pet-col { width: 196px; display: flex; flex-direction: column; align-items: center; position: relative; }
+  .bob { animation: float 3.6s ease-in-out infinite; }
+  .bob.still { animation: none; }
+  @keyframes float { 50% { transform: translateY(-8px); } }
+
+  .bubble {
+    position: relative; margin-bottom: 8px; max-width: 196px;
+    padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.96);
+    box-shadow: 0 8px 24px rgba(40, 30, 10, .08);
+    font-size: 13px; color: #3a342c; line-height: 1.4;
+  }
+  .bubble[hidden] { display: none; }
+  .bubble p { margin: 0; }
+  .bubble::after {
+    content: ""; position: absolute; left: 36px; bottom: -6px; width: 12px; height: 12px;
+    background: white; transform: rotate(45deg); border-radius: 2px;
+  }
+  .bubble-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .bubble button, .modes button, .foot button, .add button, .check, .icon-btn {
+    font: inherit; cursor: pointer; border: 0; background: transparent; color: inherit;
+  }
+  .bubble button { padding: 3px 8px; border-radius: 999px; background: #f3eee6; font-size: 12px; color: #6d5b45; }
+  .bubble button.ghost { background: transparent; color: #8e8e93; }
+
+  #pet { width: 168px; height: 168px; background: transparent; }
+  .more {
+    position: absolute; right: 16px; bottom: 54px; width: 148px; padding: 6px;
+    border-radius: 14px; background: rgba(255,252,248,.96);
+    box-shadow: 0 12px 30px rgba(60,40,20,.12);
+  }
+  .more[hidden] { display: none; }
+  .more button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; color: #1c1c1e; cursor: pointer; }
+  .more button:hover { background: rgba(0,0,0,.04); }
+  @media (prefers-reduced-motion: reduce) {
+    .bob, .ring ellipse, .actor[data-mood="clicked"] .body, .actor[data-mood="happy"] .body,
+    .actor[data-mood="completed"] .body, .actor[data-mood="reminder"] .body,
+    .actor[data-mood="thinking"] .bits circle, .actor[data-mood="completed"] .bits circle { animation: none; }
+  }
+  .hint {
+    margin-top: 2px; padding: 6px 10px; border-radius: 999px;
+    background: rgba(74, 64, 54, .88); color: #f6f1ea; font-size: 12px;
+    box-shadow: 0 8px 18px rgba(40, 30, 20, .16);
+  }
+  .hint[hidden] { display: none; }
+
+  #panel.pet-panel { width: 360px; max-height: 100%; }
+  #panel[hidden] { display: none; }
+  .head, .progress, .task, .foot, .modes { display: flex; align-items: center; }
+  .head { gap: 8px; margin-bottom: 14px; }
+  .badge {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, #3a3a3e, #111 70%);
+    box-shadow: inset 0 -3px 0 #f0c56a;
+  }
+  .head b { font-size: 15px; font-weight: 650; letter-spacing: .01em; }
+  .spacer { flex: 1; }
+  .icon-btn { width: 26px; height: 26px; border-radius: 8px; color: #8e8e93; font-size: 16px; }
+  .icon-btn.on { color: #c9893a; }
+  .icon-btn:hover { background: rgba(0,0,0,.04); }
+  .progress { gap: 10px; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+  .bar { flex: 1; height: 4px; border-radius: 99px; background: #ececef; overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: #c9954a; border-radius: inherit; }
+  .count { font-weight: 500; color: #8e8e93; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .list { max-height: 210px; overflow: auto; margin: 0 -6px; }
+  .task { gap: 10px; padding: 8px 6px; border-radius: 10px; }
+  .task:hover { background: rgba(0,0,0,.03); }
+  .check { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 1.5px solid #d0d0d4; position: relative; }
+  .task.done .check { background: #8d7b6a; border-color: #8d7b6a; }
+  .task.done .check::after {
+    content: ""; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px;
+    border: solid #fff; border-width: 0 1.6px 1.6px 0; transform: rotate(40deg);
+  }
+  .title { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title input { width: 100%; border: 0; outline: 0; background: transparent; font: inherit; color: inherit; }
+  .when { color: #8e8e93; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .empty, .err { padding: 16px 4px; text-align: center; color: #8e8e93; font-size: 13px; }
+  .err:empty { display: none; }
+  .composer { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.05); }
+  .composer[hidden] { display: none; }
+  .modes { gap: 6px; margin-bottom: 8px; }
+  .modes button { padding: 4px 10px; border-radius: 999px; background: #f2f2f4; color: #636366; font-size: 12px; }
+  .modes button.on { background: #1c1c1e; color: white; }
+  .add { display: flex; flex-wrap: wrap; gap: 6px; }
+  .add input, .add select, .search input {
+    border: 0; background: #f4f4f6; border-radius: 10px; padding: 8px 10px;
+    font: inherit; font-size: 13px; color: #1c1c1e; outline: none;
+  }
+  .add input[name="title"] { flex: 1; min-width: 0; }
+  .add input[name="time"] { width: 92px; }
+  .add select { flex: 1 0 100%; }
+  .add button { width: 32px; border-radius: 10px; background: #c9893a; color: white; font-size: 18px; }
+  .search { display: none; margin: 4px 0 6px; }
+  .search.show { display: block; }
+  .search input { width: 100%; box-sizing: border-box; }
+  .foot { justify-content: space-around; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.05); }
+  .foot button { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8e8e93; font-size: 11px; min-width: 48px; }
+  .foot button.on, .foot button:hover { color: #1c1c1e; }
+  .foot svg { width: 18px; height: 18px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="pet-col">
+    <div id="bubble" class="bubble" data-hit hidden>
+      <p id="bubble-text">✦ 今天也要加油哦～</p>
+      <div class="bubble-actions" id="bubble-actions" hidden>
+        <button type="button" id="bubble-go">处理</button>
+        <button type="button" id="bubble-later" class="ghost">稍后</button>
+      </div>
+    </div>
+    <div class="bob" id="bob">
+      <div id="pet" data-hit data-drag></div>
+    </div>
+    <div id="hint" class="hint" data-hit>点击我，查看今日任务 ✦</div>
+  </div>
+
+  <section id="panel" class="pet-panel" data-hit hidden>
+    <div class="head pet-panel__header">
+      <span class="badge pet-panel__avatar"></span>
+      <b id="panel-title" class="pet-panel__title">小助手</b>
+      <span class="spacer"></span>
+      <button type="button" class="icon-btn" id="star" aria-label="只看未完成">☆</button>
+      <button type="button" class="icon-btn" id="close-panel" aria-label="关闭">×</button>
+    </div>
+    <div class="pet-panel__today">
+      <div class="progress pet-panel__progress-top">
+        <span>今日重点</span>
+        <span id="count" class="pet-panel__progress-count">0/0</span>
+      </div>
+      <div class="bar pet-panel__progress-track"><span id="bar" class="pet-panel__progress-value"></span></div>
+    </div>
+    <div id="search" class="search"><input id="query" type="search" placeholder="搜索任务" /></div>
+    <div id="err" class="err"></div>
+    <div id="list" class="list"></div>
+    <div id="composer" class="composer" hidden>
+      <div class="modes">
+        <button type="button" id="mode-quick" class="on">记一笔</button>
+        <button type="button" id="mode-project">放进项目</button>
+      </div>
+      <form id="add" class="add">
+        <select id="project" hidden></select>
+        <input name="title" placeholder="今天干嘛呢？" autocomplete="off" />
+        <input name="time" type="time" aria-label="时间" />
+        <button type="submit" aria-label="添加">+</button>
+      </form>
+    </div>
+    <div id="more" class="more" data-hit hidden>
+      <button type="button" data-more="desk">打开工作台</button>
+      <button type="button" data-more="help">这只桌宠能做什么</button>
+      <button type="button" data-more="quit">退出桌宠</button>
+    </div>
+    <div class="foot pet-panel__actions">
+      <button type="button" class="pet-panel__action" id="act-cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>日历</button>
+      <button type="button" class="pet-panel__action" id="act-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>新建</button>
+      <button type="button" class="pet-panel__action" id="act-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>搜索</button>
+      <button type="button" class="pet-panel__action" id="act-more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>更多</button>
+    </div>
+  </section>
+</div>
+<script src="pet-ui.iife.js"></script>
+<script>
+const { ipcRenderer } = require('electron')
+const pet = document.getElementById('pet')
+const bob = document.getElementById('bob')
+const panel = document.getElementById('panel')
+const bubble = document.getElementById('bubble')
+const bubbleText = document.getElementById('bubble-text')
+const bubbleActions = document.getElementById('bubble-actions')
+const hint = document.getElementById('hint')
+const listEl = document.getElementById('list')
+const errEl = document.getElementById('err')
+const composer = document.getElementById('composer')
+const projectSelect = document.getElementById('project')
+
+let tasks = []
+let projects = []
+let open = false
+let scheduleMode = false
+let searchOn = false
+let hideDone = false
+let projectMode = false
+let moodLock = 0
+let activeReminder = null
+let dragging = false
+const snooze = new Map()
+
+async function api(path, options = {}) {
+  const result = await ipcRenderer.invoke('api', { method: options.method || 'GET', path, body: options.body })
+  if (!result || result.status < 200 || result.status >= 300) {
+    throw new Error((result && result.body && result.body.error) || ('HTTP ' + ((result && result.status) || 0)))
+  }
+  return result.body
+}
+
+function todayKey(date) {
+  const d = date instanceof Date ? date : new Date(date)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+}
+function clock(value) {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+}
+function isOpenTask(task) {
+  return task.archived !== 1 && task.statusCode !== 'done' && task.statusCode !== 'cancelled'
+}
+function todayTasks() {
+  const key = todayKey(new Date())
+  const due = tasks.filter((task) => todayKey(task.effectiveDueAt || task.dueAt) === key && task.archived !== 1 && task.statusCode !== 'cancelled')
+  const openDue = due.filter(isOpenTask)
+  const doneDue = due.filter((task) => task.statusCode === 'done')
+  const pool = due.length > 0 ? due : tasks.filter((task) => task.archived !== 1 && task.statusCode !== 'cancelled').slice(0, 8)
+  return { rows: pool, done: doneDue.length, total: openDue.length + doneDue.length || pool.length }
+}
+const actor = PetActor.mount(pet)
+const MOOD = { think: 'thinking', happy: 'completed', remind: 'reminder', '': 'idle' }
+function setMood(name) { actor.set(MOOD[name] || name || 'idle') }
+function flashMood(name, ms) { actor.set(MOOD[name] || name, ms) }
+function say(text, withActions) {
+  bubbleText.textContent = text
+  bubble.hidden = false
+  bubbleActions.hidden = !withActions
+}
+function render() {
+  const view = todayTasks()
+  const q = searchOn ? document.getElementById('query').value.trim().toLowerCase() : ''
+  let rows = view.rows.filter((task) => (q === '' || String(task.title).toLowerCase().includes(q)) && !(hideDone && task.statusCode === 'done'))
+  if (scheduleMode) rows = rows.slice().sort((a, b) => String(a.dueAt || '9999').localeCompare(String(b.dueAt || '9999')))
+  const total = Math.max(view.total, 0)
+  const done = view.done
+  document.getElementById('bar').style.width = (total === 0 ? 0 : Math.round(done / total * 100)) + '%'
+  document.getElementById('count').textContent = done + '/' + total
+  listEl.replaceChildren()
+  if (rows.length === 0) {
+    const empty = document.createElement('div')
+    empty.className = 'empty'
+    empty.textContent = '今天还没有任务'
+    listEl.appendChild(empty)
+    return
+  }
+  for (const task of rows.slice(0, 6)) {
+    const row = document.createElement('div')
+    row.className = 'task pet-panel__task' + (task.statusCode === 'done' ? ' done pet-panel__task--done' : '')
+    const check = document.createElement('button')
+    check.type = 'button'
+    check.className = 'check pet-panel__check'
+    check.addEventListener('click', () => toggle(task))
+    const title = document.createElement('div')
+    title.className = 'title'
+    title.textContent = task.title
+    title.addEventListener('click', () => editTitle(task, title))
+    const when = document.createElement('span')
+    when.className = 'when pet-panel__time'
+    when.textContent = task.dueAt ? clock(task.dueAt) : ''
+    row.append(check, title, when)
+    listEl.appendChild(row)
+  }
+}
+async function refresh() {
+  try {
+    const body = await api('/api/workbench/tasks')
+    tasks = Array.isArray(body.tasks) ? body.tasks : []
+    errEl.textContent = ''
+    render()
+  } catch (error) {
+    errEl.textContent = error.message
+  }
+}
+function fillProjects(message) {
+  projectSelect.replaceChildren()
+  if (projects.length === 0) {
+    const option = document.createElement('option')
+    option.value = ''
+    option.textContent = message
+    projectSelect.appendChild(option)
+    return
+  }
+  for (const project of projects) {
+    const option = document.createElement('option')
+    option.value = project.id
+    option.textContent = project.name
+    projectSelect.appendChild(option)
+  }
+}
+async function loadProjects() {
+  fillProjects('正在读取项目…')
+  const body = await api('/api/workbench/projects')
+  projects = (body.projects || []).filter((project) => project.archived !== 1 && project.archived !== true)
+  fillProjects('还没有项目')
+}
+async function toggle(task) {
+  const next = task.statusCode === 'done' ? 'todo' : 'done'
+  flashMood('think', 600)
+  try {
+    await api('/api/workbench/tasks/' + encodeURIComponent(task.id), { method: 'PATCH', body: { statusCode: next } })
+    if (next === 'done') flashMood('completed', 1200)
+    await refresh()
+  } catch (error) { errEl.textContent = error.message }
+}
+function editTitle(task, title) {
+  const input = document.createElement('input')
+  input.value = task.title
+  title.replaceChildren(input)
+  input.focus()
+  const commit = async () => {
+    const value = input.value.trim()
+    if (value === '' || value === task.title) { render(); return }
+    try {
+      await api('/api/workbench/tasks/' + encodeURIComponent(task.id), { method: 'PATCH', body: { title: value } })
+      await refresh()
+    } catch (error) { errEl.textContent = error.message; render() }
+  }
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') input.blur()
+    if (event.key === 'Escape') { input.value = task.title; input.blur() }
+  })
+  input.addEventListener('blur', () => { void commit() })
+}
+function dueStamp(timeValue) {
+  if (!timeValue) return null
+  const [hh, mm] = timeValue.split(':').map(Number)
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0).toISOString()
+}
+function setProjectMode(on) {
+  projectMode = on
+  document.getElementById('mode-quick').classList.toggle('on', !on)
+  document.getElementById('mode-project').classList.toggle('on', on)
+  projectSelect.hidden = !on
+  if (on) void loadProjects().catch((error) => { errEl.textContent = error.message; fillProjects(error.message) })
+}
+function setOpen(next) {
+  open = next
+  panel.hidden = !open
+  hint.hidden = open
+  ipcRenderer.send('layout', open ? 'open' : 'closed')
+  if (open) {
+    flashMood('clicked', 420)
+    void refresh()
+  } else {
+    composer.hidden = true
+  }
+}
+
+pet.addEventListener('mousedown', (event) => {
+  if (event.button !== 0) return
+  let startX = event.screenX
+  let startY = event.screenY
+  let moved = false
+  dragging = true
+  ipcRenderer.send('passthrough', false)
+  bob.classList.add('still')
+  const move = (ev) => {
+    const dx = ev.screenX - startX
+    const dy = ev.screenY - startY
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+    moved = true
+    startX = ev.screenX
+    startY = ev.screenY
+    ipcRenderer.send('drag-by', { dx, dy })
+  }
+  const up = () => {
+    window.removeEventListener('mousemove', move)
+    window.removeEventListener('mouseup', up)
+    bob.classList.remove('still')
+    dragging = false
+    if (moved) ipcRenderer.send('drag-end')
+    else setOpen(!open)
+  }
+  window.addEventListener('mousemove', move)
+  window.addEventListener('mouseup', up)
+})
+
+document.getElementById('close-panel').addEventListener('click', () => setOpen(false))
+document.getElementById('star').addEventListener('click', (event) => {
+  hideDone = !hideDone
+  event.currentTarget.classList.toggle('on', hideDone)
+  event.currentTarget.textContent = hideDone ? '★' : '☆'
+  render()
+})
+document.getElementById('act-new').addEventListener('click', () => {
+  composer.hidden = !composer.hidden
+  document.getElementById('act-new').classList.toggle('on', !composer.hidden)
+  if (!composer.hidden) document.querySelector('#add input[name="title"]').focus()
+})
+document.getElementById('mode-quick').addEventListener('click', () => setProjectMode(false))
+document.getElementById('mode-project').addEventListener('click', () => setProjectMode(true))
+document.getElementById('act-search').addEventListener('click', () => {
+  searchOn = !searchOn
+  document.getElementById('search').classList.toggle('show', searchOn)
+  document.getElementById('act-search').classList.toggle('on', searchOn)
+  if (searchOn) document.getElementById('query').focus()
+  render()
+})
+document.getElementById('query').addEventListener('input', render)
+document.getElementById('act-cal').addEventListener('click', () => {
+  scheduleMode = true
+  document.getElementById('act-cal').classList.add('on')
+  document.getElementById('panel-title').textContent = '今日日程'
+  render()
+  ipcRenderer.send('focus-harness')
+  void api('/api/workbench/global-intake', { method: 'POST', body: { action: 'calendar' } }).catch((error) => { errEl.textContent = error.message })
+})
+document.getElementById('act-more').addEventListener('click', () => {
+  const menu = document.getElementById('more')
+  menu.hidden = !menu.hidden
+})
+document.getElementById('more').addEventListener('click', (event) => {
+  const key = event.target instanceof HTMLElement ? event.target.dataset.more : ''
+  if (!key) return
+  document.getElementById('more').hidden = true
+  if (key === 'desk') {
+    ipcRenderer.send('focus-harness')
+    void api('/api/workbench/global-intake', { method: 'POST', body: { action: 'panel' } }).catch((error) => { errEl.textContent = error.message })
+  } else if (key === 'help') {
+    say('点我打开今日任务。可以勾选、记一笔，或放进某个项目。', false)
+    setTimeout(() => { if (!activeReminder) bubble.hidden = true }, 4200)
+  } else if (key === 'quit') {
+    ipcRenderer.send('quit')
+  }
+})
+document.getElementById('add').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const data = new FormData(event.currentTarget)
+  const title = String(data.get('title') || '').trim()
+  if (title === '') return
+  if (projectMode && projectSelect.value === '') { errEl.textContent = '先选一个项目'; return }
+  flashMood('think', 700)
+  try {
+    await api('/api/workbench/tasks', {
+      method: 'POST',
+      body: {
+        title,
+        typeCode: 'personal',
+        priorityCode: 'p2',
+        statusCode: 'todo',
+        dueAt: dueStamp(String(data.get('time') || '')),
+        ...(projectMode ? { projectId: projectSelect.value } : {}),
+      },
+    })
+    event.currentTarget.reset()
+    flashMood('completed', 1200)
+    errEl.textContent = ''
+    await refresh()
+  } catch (error) { errEl.textContent = error.message }
+})
+document.getElementById('bubble-go').addEventListener('click', async () => {
+  const reminder = activeReminder
+  activeReminder = null
+  bubble.hidden = true
+  setOpen(true)
+  if (reminder) await api('/api/workbench/reminders/' + encodeURIComponent(reminder.reminderId) + '/ack', { method: 'POST' }).catch(() => {})
+})
+document.getElementById('bubble-later').addEventListener('click', () => {
+  if (activeReminder) snooze.set(activeReminder.reminderId, Date.now() + 20 * 60 * 1000)
+  activeReminder = null
+  bubble.hidden = true
+  setMood('idle')
+})
+async function pollReminders() {
+  if (activeReminder) return
+  try {
+    const body = await api('/api/workbench/reminders/due')
+    const due = (body.reminders || []).find((item) => (snooze.get(item.reminderId) || 0) < Date.now())
+    if (!due) return
+    activeReminder = due
+    say('还有一件事：' + due.title, true)
+    flashMood('reminder', 1600)
+  } catch { /* 没到提醒时间就保持安静 */ }
+}
+
+ipcRenderer.on('cursor', (_event, pos) => {
+  if (!dragging) {
+    const el = document.elementFromPoint(pos.x, pos.y)
+    ipcRenderer.send('passthrough', !(el && el.closest('[data-hit]')))
+  }
+  const rect = pet.getBoundingClientRect()
+  const dx = pos.x - (rect.left + rect.width / 2)
+  const dy = pos.y - (rect.top + rect.height / 2)
+  const dist = Math.hypot(dx, dy)
+  actor.look(dx, dy, dist)
+})
+
+setTimeout(() => { say('✦ 今天也要加油哦～', false); setTimeout(() => { if (!activeReminder) bubble.hidden = true }, 3200) }, 500)
+void refresh()
+setInterval(() => { void refresh() }, 15000)
+setInterval(() => { void pollReminders() }, 12000)
+</script>
+</body>
+</html>

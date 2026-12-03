@@ -15,6 +15,7 @@ import { ExpertCreateModal } from './ExpertCreateModal.js'
 import { useI18n } from '../i18n.js'
 import type { UseWorkbenchExpertsResult } from '../hooks/useWorkbenchExperts.js'
 import { notificationStateText, type NotificationState } from '../notificationCapability.js'
+import { PetStyleSettings } from './PetStyleSettings.js'
 
 export interface DictionaryLike {
   kind: string
@@ -26,7 +27,7 @@ export interface DictionaryLike {
   sortOrder?: number
 }
 
-type Section = 'general' | 'persona' | 'notify' | 'recall' | 'wechat' | 'dict'
+type Section = 'general' | 'pet' | 'persona' | 'notify' | 'recall' | 'wechat' | 'dict'
 /**
  * 可管理的字典种类。
  *
@@ -48,6 +49,7 @@ const DRAFT_NOTIFY_OPTIONS: Array<{ code: string; label: string }> = [
 
 const SECTIONS: Array<{ key: Section; label: string }> = [
   { key: 'general', label: '通用' },
+  { key: 'pet', label: '桌宠' },
   /**
    * ⚠️ 「角色库」是**独立页签**（2026-10-01 用户要求）。
    *
@@ -239,6 +241,8 @@ export function SettingsModal(props: SettingsModalProps): ReactNode {
               </label>
             </section>
           )}
+
+          {section === 'pet' && <PetStyleSettings />}
 
           {/**
             * 角色库（D13-B / §6.3）—— 2026-10-01 从「通用」拆成独立页签。

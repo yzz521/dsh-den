@@ -18,6 +18,8 @@ export interface PetCharacterProps {
   size?: number;
   label?: string;
   className?: string;
+  /** 用户在设置里上传的 SVG。缺省用内置 Mori。 */
+  svg?: string;
   onClick?: () => void;
   onPointerEnter?: React.PointerEventHandler<HTMLButtonElement>;
   onPointerLeave?: React.PointerEventHandler<HTMLButtonElement>;
@@ -36,6 +38,7 @@ export function PetCharacter({
   size = 280,
   label = "打开桌面助手",
   className = "",
+  svg,
   onClick,
   onPointerEnter,
   onPointerLeave,
@@ -52,7 +55,7 @@ export function PetCharacter({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <span className="pet-actor__art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: petSvg }} />
+      <span className="pet-actor__art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg && svg.includes("<svg") ? svg : petSvg }} />
     </button>
   );
 }

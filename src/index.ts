@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { makeGlobalIntakeRoute } from './api/globalIntakeRoute.js'
+import { makePetStyleRoute } from './api/petStyleRoute.js'
 import { makeDictionaryRoute } from './api/dictionaryRoute.js'
 import { makeLocalDirRoute } from './api/localDirRoute.js'
 import { makeOpenFileRoute } from './api/openFileRoute.js'
@@ -530,7 +531,7 @@ function applyReady(ctx: Context, db: DatabaseSync, config: Config): void {
   // 独立路由文件：保证热重载时新增/修复的“选择文件”“打开文件”“字典管理”“技能目录”接口能随入口模块一起重新加载。
   // 技能目录每次请求实时探测宿主 skills 注册表（未安装时返回空列表，前端隐藏选择器）。
   const intakeGate = createGlobalIntakeGate()
-  routes.unshift(makeGlobalIntakeRoute(intakeGate), makeDictionaryRoute(db), makeLocalDirRoute(), makeOpenFileRoute(), ...makeSkillRoutes({ probe: () => probeSkills(ctx) }))
+  routes.unshift(makeGlobalIntakeRoute(intakeGate), makePetStyleRoute(rootOptions), makeDictionaryRoute(db), makeLocalDirRoute(), makeOpenFileRoute(), ...makeSkillRoutes({ probe: () => probeSkills(ctx) }))
 
   ctx.effect(
     () => {

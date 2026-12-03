@@ -101,7 +101,32 @@ function PetRoot({ handle }: { handle: ReturnType<typeof createHandle> }) {
     return () => window.clearInterval(timer);
   }, [reduce]);
 
-  return <PetCharacter state={state} size={168} label="打开桌面助手" />;
+  const [svg, setSvg] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let revision = -1;
+    let stopped = false;
+    const tick = async () => {
+      const req = (window as unknown as { require?: (id: string) => { ipcRenderer: { invoke: (channel: string, payload: unknown) => Promise<{ status?: number; body?: { revision?: number; svg?: string } }> } } }).require;
+      if (typeof req !== "function") return;
+      try {
+        const meta = await req("electron").ipcRenderer.invoke("api", { method: "GET", path: "/api/workbench/pet-style?meta=1" });
+        const next = meta.body?.revision;
+        if (stopped || meta.status !== undefined && meta.status >= 400 || typeof next !== "number" || next === revision) return;
+        const full = await req("electron").ipcRenderer.invoke("api", { method: "GET", path: "/api/workbench/pet-style" });
+        if (stopped || full.status !== undefined && full.status >= 400 || typeof full.body?.svg !== "string") return;
+        revision = next;
+        setSvg(full.body.svg);
+      } catch { /* 接口还没起来时继续用内置图 */ }
+    };
+    void tick();
+    const timer = window.setInterval(() => { void tick(); }, 3000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  return <PetCharacter state={state} size={168} label="打开桌面助手" svg={svg} />;
 }
 
 function mount(host: HTMLElement): PetHandle {

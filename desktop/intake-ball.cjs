@@ -11,12 +11,11 @@ const { readFileSync, writeFileSync, mkdirSync } = require('node:fs')
 const { homedir } = require('node:os')
 const { join } = require('node:path')
 
-const origin = process.env.WORKBENCH_ORIGIN || 'http://127.0.0.1:3080'
 const positionFile = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'workbench', 'intake-ball.json')
 const COLLAPSED = { width: 230, height: 320 }
 const EXPANDED = { width: 640, height: 480 }
 
-function hostRequest(method, path, payload) {
+function hostRequest(origin, method, path, payload) {
   return new Promise((resolve) => {
     let url
     try { url = new URL(path, origin) } catch (error) {
@@ -91,39 +90,39 @@ function focusHarness() {
   }
 }
 
-app.whenReady().then(() => {
-  if (process.platform === 'darwin' && app.dock) app.dock.hide()
-  const spot = onScreen(readSaved() ?? defaultSpot(COLLAPSED), COLLAPSED)
-  let edge = spot.edge
-  const win = new BrowserWindow({
-    width: COLLAPSED.width,
-    height: COLLAPSED.height,
-    x: Math.round(spot.x),
-    y: Math.round(spot.y),
-    show: false,
-    useContentSize: true,
-    transparent: true,
-    backgroundColor: '#00000000',
-    frame: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    resizable: false,
-    hasShadow: false,
-    focusable: true,
-    webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
-      sandbox: false,
-    },
-  })
-  const level = process.platform === 'darwin' ? 'floating' : 'screen-saver'
-  win.setAlwaysOnTop(true, level)
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-  win.setIgnoreMouseEvents(true)
-  win.webContents.setBackgroundThrottling(false)
+function start(options = {}) {
+  const origin = options.origin || process.env.WORKBENCH_ORIGIN || 'http://127.0.0.1:3080'
+  const embedded = options.embedded === true
+  let win
+  let cursorTimer
+  let destroyed = false
+  const onLayout = (_event, mode) => {
+    const size = mode === 'open' ? EXPANDED : COLLAPSED
+    applySize(size.width, size.height)
+  }
+  const onDragBy = (_event, delta) => {
+    if (win === undefined || win.isDestroyed() || delta == null) return
+    const [x, y] = win.getPosition()
+    win.setPosition(Math.round(x + Number(delta.dx || 0)), Math.round(y + Number(delta.dy || 0)))
+  }
+  const onDragEnd = () => snap()
+  const onPassthrough = (_event, ignore) => {
+    if (win === undefined || win.isDestroyed()) return
+    win.setIgnoreMouseEvents(ignore === true)
+  }
+  const onFocus = () => focusHarness()
+  const onQuit = () => {
+    if (embedded) {
+      if (win !== undefined && !win.isDestroyed()) win.close()
+      return
+    }
+    app.quit()
+  }
+  const onApi = (_event, request) => hostRequest(origin, request?.method || 'GET', request?.path || '/', request?.body)
+  let edge = 'right'
 
   function applySize(width, height) {
-    if (win.isDestroyed()) return
+    if (win === undefined || win.isDestroyed()) return
     const [x, y] = win.getPosition()
     const [, h] = win.getSize()
     const display = screen.getDisplayNearestPoint({ x: x + 80, y: y + h - 40 })
@@ -138,7 +137,7 @@ app.whenReady().then(() => {
   }
 
   function snap() {
-    if (win.isDestroyed()) return
+    if (win === undefined || win.isDestroyed()) return
     const [x, y] = win.getPosition()
     const [w, h] = win.getSize()
     const display = screen.getDisplayNearestPoint({ x: x + w / 2, y: y + h / 2 })
@@ -152,38 +151,81 @@ app.whenReady().then(() => {
     win.webContents.send('edge', edge)
   }
 
-  ipcMain.on('layout', (_event, mode) => {
-    const size = mode === 'open' ? EXPANDED : COLLAPSED
-    applySize(size.width, size.height)
-  })
-  ipcMain.on('drag-by', (_event, delta) => {
-    if (win.isDestroyed() || delta == null) return
-    const [x, y] = win.getPosition()
-    win.setPosition(Math.round(x + Number(delta.dx || 0)), Math.round(y + Number(delta.dy || 0)))
-  })
-  ipcMain.on('drag-end', () => snap())
-  ipcMain.on('passthrough', (_event, ignore) => {
-    if (win.isDestroyed()) return
-    win.setIgnoreMouseEvents(ignore === true)
-  })
-  ipcMain.on('focus-harness', () => focusHarness())
-  ipcMain.on('quit', () => app.quit())
-  ipcMain.handle('api', (_event, request) => hostRequest(request?.method || 'GET', request?.path || '/', request?.body))
+  function open() {
+    if (destroyed || win !== undefined) return
+    if (!embedded && process.platform === 'darwin' && app.dock) app.dock.hide()
+    const spot = onScreen(readSaved() ?? defaultSpot(COLLAPSED), COLLAPSED)
+    edge = spot.edge
+    win = new BrowserWindow({
+      width: COLLAPSED.width,
+      height: COLLAPSED.height,
+      x: Math.round(spot.x),
+      y: Math.round(spot.y),
+      show: false,
+      useContentSize: true,
+      transparent: true,
+      backgroundColor: '#00000000',
+      frame: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      hasShadow: false,
+      focusable: true,
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false,
+        sandbox: false,
+      },
+    })
+    const level = process.platform === 'darwin' ? 'floating' : 'screen-saver'
+    win.setAlwaysOnTop(true, level)
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    win.setIgnoreMouseEvents(true)
+    win.webContents.setBackgroundThrottling(false)
+    ipcMain.on('layout', onLayout)
+    ipcMain.on('drag-by', onDragBy)
+    ipcMain.on('drag-end', onDragEnd)
+    ipcMain.on('passthrough', onPassthrough)
+    ipcMain.on('focus-harness', onFocus)
+    ipcMain.on('quit', onQuit)
+    ipcMain.removeHandler('api')
+    ipcMain.handle('api', onApi)
+    win.loadFile(join(__dirname, 'intake-ball.html'), { query: { origin } })
+    win.webContents.on('did-finish-load', () => {
+      if (!win.isDestroyed()) win.webContents.send('edge', edge)
+    })
+    win.once('ready-to-show', () => {
+      if (!win.isDestroyed()) win.showInactive()
+    })
+    cursorTimer = setInterval(() => {
+      if (win === undefined || win.isDestroyed() || !win.isVisible()) return
+      const point = screen.getCursorScreenPoint()
+      const [x, y] = win.getPosition()
+      win.webContents.send('cursor', { x: point.x - x, y: point.y - y })
+    }, 50)
+    cursorTimer.unref?.()
+    win.on('closed', () => clearInterval(cursorTimer))
+  }
 
-  win.loadFile(join(__dirname, 'intake-ball.html'), { query: { origin } })
-  win.webContents.on('did-finish-load', () => {
-    if (!win.isDestroyed()) win.webContents.send('edge', edge)
-  })
-  win.once('ready-to-show', () => {
-    if (!win.isDestroyed()) win.showInactive()
-  })
+  const ready = app.isReady() ? Promise.resolve() : app.whenReady()
+  ready.then(open)
+  return {
+    stop() {
+      if (destroyed) return
+      destroyed = true
+      if (cursorTimer !== undefined) clearInterval(cursorTimer)
+      ipcMain.removeListener('layout', onLayout)
+      ipcMain.removeListener('drag-by', onDragBy)
+      ipcMain.removeListener('drag-end', onDragEnd)
+      ipcMain.removeListener('passthrough', onPassthrough)
+      ipcMain.removeListener('focus-harness', onFocus)
+      ipcMain.removeListener('quit', onQuit)
+      ipcMain.removeHandler('api')
+      if (win !== undefined && !win.isDestroyed()) win.destroy()
+    },
+  }
+}
 
-  const cursorTimer = setInterval(() => {
-    if (win.isDestroyed() || !win.isVisible()) return
-    const point = screen.getCursorScreenPoint()
-    const [x, y] = win.getPosition()
-    win.webContents.send('cursor', { x: point.x - x, y: point.y - y })
-  }, 50)
-  cursorTimer.unref?.()
-  win.on('closed', () => clearInterval(cursorTimer))
-})
+if (require.main === module) start({ embedded: false })
+module.exports = { start }
+

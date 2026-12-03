@@ -7584,7 +7584,7 @@ var import_client = require_client();
 	* page is not bundled by Vite, so the same SVG text is imported from `petSvg`,
 	* which is generated from that file and injected inline.
 	*/
-	function PetCharacter({ state = "idle", size = 280, label = "打开桌面助手", className = "", onClick, onPointerEnter, onPointerLeave }) {
+	function PetCharacter({ state = "idle", size = 280, label = "打开桌面助手", className = "", svg, onClick, onPointerEnter, onPointerLeave }) {
 		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 			type: "button",
 			className: `pet-actor ${className}`.trim(),
@@ -7598,7 +7598,7 @@ var import_client = require_client();
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 				className: "pet-actor__art",
 				"aria-hidden": "true",
-				dangerouslySetInnerHTML: { __html: petSvg }
+				dangerouslySetInnerHTML: { __html: svg && svg.includes("<svg") ? svg : petSvg }
 			})
 		});
 	}
@@ -7706,10 +7706,43 @@ var import_client = require_client();
 			}, 5e3);
 			return () => window.clearInterval(timer);
 		}, [reduce]);
+		const [svg, setSvg] = (0, import_react.useState)(void 0);
+		(0, import_react.useEffect)(() => {
+			let revision = -1;
+			let stopped = false;
+			const tick = async () => {
+				const req = window.require;
+				if (typeof req !== "function") return;
+				try {
+					const meta = await req("electron").ipcRenderer.invoke("api", {
+						method: "GET",
+						path: "/api/workbench/pet-style?meta=1"
+					});
+					const next = meta.body?.revision;
+					if (stopped || meta.status !== void 0 && meta.status >= 400 || typeof next !== "number" || next === revision) return;
+					const full = await req("electron").ipcRenderer.invoke("api", {
+						method: "GET",
+						path: "/api/workbench/pet-style"
+					});
+					if (stopped || full.status !== void 0 && full.status >= 400 || typeof full.body?.svg !== "string") return;
+					revision = next;
+					setSvg(full.body.svg);
+				} catch {}
+			};
+			tick();
+			const timer = window.setInterval(() => {
+				tick();
+			}, 3e3);
+			return () => {
+				stopped = true;
+				window.clearInterval(timer);
+			};
+		}, []);
 		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PetCharacter, {
 			state,
 			size: 168,
-			label: "打开桌面助手"
+			label: "打开桌面助手",
+			svg
 		});
 	}
 	function mount(host) {

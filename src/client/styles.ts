@@ -607,6 +607,14 @@ ${panelContainerCss({ view: VIEW_ATTR, official: OFFICIAL_ATTR, active: ACTIVE_A
 .wb-settings-pane { min-width: 0; }
 .wb-settings-pane > section + section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.14)); }
 .wb-settings-pane h5 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--dsw-alias-label-primary); }
+.wb-pet-style { display: flex; gap: 16px; align-items: flex-start; }
+.wb-pet-preview {
+  width: 148px; height: 148px; flex: none; display: grid; place-items: center; overflow: hidden;
+  border-radius: 20px; background: color-mix(in srgb, var(--dsw-alias-label-primary, #fff) 6%, transparent);
+}
+.wb-pet-preview svg { width: 128px; height: 128px; display: block; }
+.wb-pet-style-copy { min-width: 0; flex: 1; }
+.wb-pet-style-copy .wb-field-row { margin-top: 10px; }
 .wb-settings-pane .wb-hint { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 6px 0 0; line-height: 1.6; }
 /* ---------------------------------------------------------------------------
    弹框里的提示文字（v1.14.0 修复「提示被上方输入框遮挡」）

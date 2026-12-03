@@ -43,10 +43,13 @@ export function PetCharacter({
   onPointerEnter,
   onPointerLeave,
 }: PetCharacterProps) {
+  const art = svg && svg.includes("<svg") ? svg : petSvg;
+  const mori = /id=["']eyes-idle["']/.test(art);
   return (
     <button
       type="button"
       className={`pet-actor ${className}`.trim()}
+      data-character={mori ? "mori" : "custom"}
       data-state={state}
       style={{ "--pet-size": `${size}px` } as React.CSSProperties}
       aria-label={label}
@@ -55,7 +58,7 @@ export function PetCharacter({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <span className="pet-actor__art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg && svg.includes("<svg") ? svg : petSvg }} />
+      <span className="pet-actor__art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
     </button>
   );
 }

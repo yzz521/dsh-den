@@ -7585,9 +7585,12 @@ var import_client = require_client();
 	* which is generated from that file and injected inline.
 	*/
 	function PetCharacter({ state = "idle", size = 280, label = "打开桌面助手", className = "", svg, onClick, onPointerEnter, onPointerLeave }) {
+		const art = svg && svg.includes("<svg") ? svg : petSvg;
+		const mori = /id=["']eyes-idle["']/.test(art);
 		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 			type: "button",
 			className: `pet-actor ${className}`.trim(),
+			"data-character": mori ? "mori" : "custom",
 			"data-state": state,
 			style: { "--pet-size": `${size}px` },
 			"aria-label": label,
@@ -7598,7 +7601,7 @@ var import_client = require_client();
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 				className: "pet-actor__art",
 				"aria-hidden": "true",
-				dangerouslySetInnerHTML: { __html: svg && svg.includes("<svg") ? svg : petSvg }
+				dangerouslySetInnerHTML: { __html: art }
 			})
 		});
 	}

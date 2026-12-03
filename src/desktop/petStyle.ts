@@ -31,9 +31,27 @@ export function sanitizePetSvg(raw: string): string | undefined {
   if (/\son[a-z]+\s*=/i.test(text)) return undefined
   const start = text.search(/<svg[\s>]/i)
   if (start < 0) return undefined
-  const svg = text.slice(start)
+  let svg = text.slice(start).replace(/<style[\s\S]*?<\/style>/gi, '')
   if (!/<\/svg>\s*$/i.test(svg)) return undefined
+  if (!/<(path|circle|rect|ellipse|polygon|polyline|image|text|use|line)\b/i.test(svg)) return undefined
+  if (!/id=["']eyes-idle["']/.test(svg)) svg = isolateSvgIds(svg)
   return svg
+}
+
+/** 避免用户 SVG 的 id 抢走页面上的 #pet、#panel 这些节点。 */
+function isolateSvgIds(svg: string): string {
+  const ids = new Set<string>()
+  for (const match of svg.matchAll(/\sid="([^"]+)"/gi)) {
+    if (match[1]) ids.add(match[1])
+  }
+  let out = svg
+  for (const id of ids) {
+    const next = `petu-${id.replace(/[^A-Za-z0-9_-]/g, '')}`
+    out = out.split(`id="${id}"`).join(`id="${next}"`)
+    out = out.split(`url(#${id})`).join(`url(#${next})`)
+    out = out.split(`href="#${id}"`).join(`href="#${next}"`)
+  }
+  return out
 }
 
 export function readPetStyle(home: string = homedir()): PetStyle {

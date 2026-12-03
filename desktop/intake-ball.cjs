@@ -5,11 +5,12 @@
 'use strict'
 
 const { app, BrowserWindow, ipcMain, screen } = require('electron')
+if (process.platform === 'win32') app.commandLine.appendSwitch('enable-transparent-visuals')
 const http = require('node:http')
 const { spawn } = require('node:child_process')
 const { readFileSync, writeFileSync, mkdirSync } = require('node:fs')
 const { homedir } = require('node:os')
-const { join } = require('node:path')
+const { join, resolve } = require('node:path')
 
 const positionFile = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'workbench', 'intake-ball.json')
 const COLLAPSED = { width: 230, height: 320 }
@@ -178,9 +179,10 @@ function start(options = {}) {
       },
     })
     const level = process.platform === 'darwin' ? 'floating' : 'screen-saver'
-    win.setAlwaysOnTop(true, level)
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    win.setIgnoreMouseEvents(true)
+    try { win.setAlwaysOnTop(true, level) } catch { win.setAlwaysOnTop(true) }
+    try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }) } catch { /* Windows 没有这套工作区 */ }
+    if (process.platform === 'win32') win.setBackgroundColor('#00000000')
+    try { win.setIgnoreMouseEvents(true, { forward: true }) } catch { win.setIgnoreMouseEvents(true) }
     win.webContents.setBackgroundThrottling(false)
     ipcMain.on('layout', onLayout)
     ipcMain.on('drag-by', onDragBy)
@@ -191,12 +193,18 @@ function start(options = {}) {
     ipcMain.removeHandler('api')
     ipcMain.handle('api', onApi)
     win.loadFile(join(__dirname, 'intake-ball.html'), { query: { origin } })
+    const reveal = () => {
+      if (win.isDestroyed() || win.isVisible()) return
+      win.showInactive()
+    }
     win.webContents.on('did-finish-load', () => {
       if (!win.isDestroyed()) win.webContents.send('edge', edge)
     })
-    win.once('ready-to-show', () => {
-      if (!win.isDestroyed()) win.showInactive()
+    win.webContents.on('render-process-gone', () => {
+      if (!win.isDestroyed()) win.webContents.reload()
     })
+    win.once('ready-to-show', reveal)
+    setTimeout(reveal, 800)
     cursorTimer = setInterval(() => {
       if (win === undefined || win.isDestroyed() || !win.isVisible()) return
       const point = screen.getCursorScreenPoint()
@@ -226,6 +234,7 @@ function start(options = {}) {
   }
 }
 
-if (require.main === module) start({ embedded: false })
+const entry = process.argv[1] ? resolve(process.argv[1]) : ''
+if (entry === __filename || require.main === module) start({ embedded: false })
 module.exports = { start }
 

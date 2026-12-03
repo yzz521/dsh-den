@@ -43,7 +43,13 @@ function canEmbedInCurrentProcess(): boolean {
   return typeof process.versions.electron === 'string'
 }
 
+function bundledEnsureScript(): string {
+  return join(dirname(fileURLToPath(import.meta.url)), '../../desktop/ensure-electron.mjs')
+}
+
 function findEnsureElectronScript(): string | undefined {
+  const bundled = bundledEnsureScript()
+  if (existsSync(bundled)) return bundled
   const profilesRoot = join(dshHome(), 'profiles')
   if (!existsSync(profilesRoot)) return undefined
   try {

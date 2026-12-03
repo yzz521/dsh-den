@@ -26,17 +26,17 @@
 .pet-actor #pet-sparkle { transform-box: fill-box; transform-origin: center; animation: pet-sparkle 4.8s ease-in-out infinite; }
 .pet-actor #pet-sparkle-small { transform-box: fill-box; transform-origin: center; animation: pet-twinkle 5.4s ease-in-out infinite; }
 
-/* One face is visible at a time. */
-.pet-actor .pet-face { opacity: 0; transition: opacity 180ms ease; }
-.pet-actor[data-state="idle"] #eyes-idle,
-.pet-actor[data-state="working"] #eyes-idle,
-.pet-actor[data-state="reminder"] #eyes-curious { opacity: 1; }
-.pet-actor[data-state="happy"] #eyes-happy,
-.pet-actor[data-state="completed"] #eyes-happy { opacity: 1; }
-.pet-actor[data-state="thinking"] #eyes-thinking { opacity: 1; }
-.pet-actor[data-state="sleeping"] #eyes-sleeping { opacity: 1; }
-.pet-actor[data-state="curious"] #eyes-curious { opacity: 1; }
-.pet-actor[data-state="blink"] #eyes-blink { opacity: 1; }
+/* Mori 的表情层默认藏起来。自定义 SVG 不走这套，否则没有这些 id 时整张图会被藏掉。 */
+.pet-actor[data-character="mori"] .pet-face { opacity: 0; transition: opacity 180ms ease; }
+.pet-actor[data-character="mori"][data-state="idle"] #eyes-idle,
+.pet-actor[data-character="mori"][data-state="working"] #eyes-idle,
+.pet-actor[data-character="mori"][data-state="reminder"] #eyes-curious { opacity: 1; }
+.pet-actor[data-character="mori"][data-state="happy"] #eyes-happy,
+.pet-actor[data-character="mori"][data-state="completed"] #eyes-happy { opacity: 1; }
+.pet-actor[data-character="mori"][data-state="thinking"] #eyes-thinking { opacity: 1; }
+.pet-actor[data-character="mori"][data-state="sleeping"] #eyes-sleeping { opacity: 1; }
+.pet-actor[data-character="mori"][data-state="curious"] #eyes-curious { opacity: 1; }
+.pet-actor[data-character="mori"][data-state="blink"] #eyes-blink { opacity: 1; }
 
 /* State-specific motion. */
 .pet-actor[data-state="happy"] .pet-actor__art,

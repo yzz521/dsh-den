@@ -7,6 +7,14 @@ import { clearPetStyle, readPetStyle, sanitizePetSvg, writePetStyle } from '../l
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'
 
+test('去掉 SVG 里的 style，避免把整个桌宠藏起来', () => {
+  const raw = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>body{display:none}</style><circle id="pet" cx="5" cy="5" r="4"/></svg>'
+  const clean = sanitizePetSvg(raw)
+  assert.equal(clean.includes('<style'), false)
+  assert.match(clean, /id="petu-pet"/)
+  assert.match(clean, /<circle/)
+})
+
 test('只收下完整的 svg，拒绝脚本和普通网页', () => {
   assert.equal(sanitizePetSvg(`<?xml version="1.0"?>\n${svg}`), svg)
   assert.equal(sanitizePetSvg('<html><svg></svg></html>'), undefined)

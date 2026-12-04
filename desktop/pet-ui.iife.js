@@ -7713,20 +7713,25 @@ var import_client = require_client();
 		(0, import_react.useEffect)(() => {
 			let revision = -1;
 			let stopped = false;
-			const tick = async () => {
+			const ask = async (path) => {
 				const req = window.require;
-				if (typeof req !== "function") return;
+				if (typeof req === "function") return req("electron").ipcRenderer.invoke("api", {
+					method: "GET",
+					path
+				});
+				const res = await fetch(path);
+				const body = await res.json();
+				return {
+					status: res.status,
+					body
+				};
+			};
+			const tick = async () => {
 				try {
-					const meta = await req("electron").ipcRenderer.invoke("api", {
-						method: "GET",
-						path: "/api/workbench/pet-style?meta=1"
-					});
+					const meta = await ask("/api/workbench/pet-style?meta=1");
 					const next = meta.body?.revision;
 					if (stopped || meta.status !== void 0 && meta.status >= 400 || typeof next !== "number" || next === revision) return;
-					const full = await req("electron").ipcRenderer.invoke("api", {
-						method: "GET",
-						path: "/api/workbench/pet-style"
-					});
+					const full = await ask("/api/workbench/pet-style");
 					if (stopped || full.status !== void 0 && full.status >= 400 || typeof full.body?.svg !== "string") return;
 					revision = next;
 					setSvg(full.body.svg);

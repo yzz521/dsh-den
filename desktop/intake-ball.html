@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
 <title>小助手</title>
 <link rel="stylesheet" href="mori/assets/pet-character.css" />
 <link rel="stylesheet" href="mori/assets/pet-panel.css" />
@@ -16,6 +17,13 @@
     display: flex; flex-direction: row; align-items: flex-end; justify-content: flex-start; gap: 18px;
   }
   [data-hit] { pointer-events: auto; }
+  html[data-host="browser"] #stage { -webkit-app-region: drag; }
+  html[data-host="browser"] #pet,
+  html[data-host="browser"] #panel,
+  html[data-host="browser"] .bubble,
+  html[data-host="browser"] button,
+  html[data-host="browser"] input,
+  html[data-host="browser"] select { -webkit-app-region: no-drag; }
 
   .pet-col { width: 196px; display: flex; flex-direction: column; align-items: center; position: relative; }
   .bob { animation: float 3.6s ease-in-out infinite; }
@@ -196,7 +204,40 @@
 </div>
 <script src="pet-ui.iife.js"></script>
 <script>
-const { ipcRenderer } = require('electron')
+const ipcRenderer = (() => {
+  try {
+    if (typeof require === 'function') return require('electron').ipcRenderer
+  } catch { /* 系统窗口里没有 electron */ }
+  return null
+})()
+document.documentElement.dataset.host = ipcRenderer ? 'electron' : 'browser'
+function hostSend(channel, payload) {
+  if (ipcRenderer) {
+    ipcRenderer.send(channel, payload)
+    return
+  }
+  const message = { channel, payload: payload === undefined ? null : payload }
+  const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pet
+  if (bridge) {
+    bridge.postMessage(message)
+    return
+  }
+  if (channel === 'layout' && typeof window.resizeTo === 'function') {
+    if (payload === 'open') window.resizeTo(640, 520)
+    else window.resizeTo(230, 360)
+  }
+  if (channel === 'quit') window.close()
+}
+window.__petCursor = (x, y) => {
+  if (!dragging) {
+    const el = document.elementFromPoint(x, y)
+    hostSend('passthrough', !(el && el.closest('[data-hit]')))
+  }
+  const rect = pet.getBoundingClientRect()
+  const dx = x - (rect.left + rect.width / 2)
+  const dy = y - (rect.top + rect.height / 2)
+  actor.look(dx, dy, Math.hypot(dx, dy))
+}
 const pet = document.getElementById('pet')
 const bob = document.getElementById('bob')
 const panel = document.getElementById('panel')
@@ -222,11 +263,21 @@ let dragging = false
 const snooze = new Map()
 
 async function api(path, options = {}) {
-  const result = await ipcRenderer.invoke('api', { method: options.method || 'GET', path, body: options.body })
-  if (!result || result.status < 200 || result.status >= 300) {
-    throw new Error((result && result.body && result.body.error) || ('HTTP ' + ((result && result.status) || 0)))
+  if (ipcRenderer) {
+    const result = await ipcRenderer.invoke('api', { method: options.method || 'GET', path, body: options.body })
+    if (!result || result.status < 200 || result.status >= 300) {
+      throw new Error((result && result.body && result.body.error) || ('HTTP ' + ((result && result.status) || 0)))
+    }
+    return result.body
   }
-  return result.body
+  const res = await fetch(path, {
+    method: options.method || 'GET',
+    headers: options.body ? { 'content-type': 'application/json' } : undefined,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status))
+  return body
 }
 
 function todayKey(date) {
@@ -372,7 +423,7 @@ function setOpen(next) {
   open = next
   panel.hidden = !open
   hint.hidden = open
-  ipcRenderer.send('layout', open ? 'open' : 'closed')
+  hostSend('layout', open ? 'open' : 'closed')
   if (open) {
     flashMood('clicked', 420)
     void refresh()
@@ -387,7 +438,7 @@ pet.addEventListener('mousedown', (event) => {
   let startY = event.screenY
   let moved = false
   dragging = true
-  ipcRenderer.send('passthrough', false)
+  hostSend('passthrough', false)
   bob.classList.add('still')
   const move = (ev) => {
     const dx = ev.screenX - startX
@@ -396,14 +447,14 @@ pet.addEventListener('mousedown', (event) => {
     moved = true
     startX = ev.screenX
     startY = ev.screenY
-    ipcRenderer.send('drag-by', { dx, dy })
+    hostSend('drag-by', { dx, dy })
   }
   const up = () => {
     window.removeEventListener('mousemove', move)
     window.removeEventListener('mouseup', up)
     bob.classList.remove('still')
     dragging = false
-    if (moved) ipcRenderer.send('drag-end')
+    if (moved) hostSend('drag-end')
     else setOpen(!open)
   }
   window.addEventListener('mousemove', move)
@@ -437,7 +488,7 @@ document.getElementById('act-cal').addEventListener('click', () => {
   document.getElementById('act-cal').classList.add('on')
   document.getElementById('panel-title').textContent = '今日日程'
   render()
-  ipcRenderer.send('focus-harness')
+  hostSend('focus-harness')
   void api('/api/workbench/global-intake', { method: 'POST', body: { action: 'calendar' } }).catch((error) => { errEl.textContent = error.message })
 })
 document.getElementById('act-more').addEventListener('click', () => {
@@ -449,13 +500,13 @@ document.getElementById('more').addEventListener('click', (event) => {
   if (!key) return
   document.getElementById('more').hidden = true
   if (key === 'desk') {
-    ipcRenderer.send('focus-harness')
+    hostSend('focus-harness')
     void api('/api/workbench/global-intake', { method: 'POST', body: { action: 'panel' } }).catch((error) => { errEl.textContent = error.message })
   } else if (key === 'help') {
     say('点我打开今日任务。可以勾选、记一笔，或放进某个项目。', false)
     setTimeout(() => { if (!activeReminder) bubble.hidden = true }, 4200)
   } else if (key === 'quit') {
-    ipcRenderer.send('quit')
+    hostSend('quit')
   }
 })
 document.getElementById('add').addEventListener('submit', async (event) => {
@@ -508,17 +559,11 @@ async function pollReminders() {
   } catch { /* 没到提醒时间就保持安静 */ }
 }
 
-ipcRenderer.on('cursor', (_event, pos) => {
-  if (!dragging) {
-    const el = document.elementFromPoint(pos.x, pos.y)
-    ipcRenderer.send('passthrough', !(el && el.closest('[data-hit]')))
-  }
-  const rect = pet.getBoundingClientRect()
-  const dx = pos.x - (rect.left + rect.width / 2)
-  const dy = pos.y - (rect.top + rect.height / 2)
-  const dist = Math.hypot(dx, dy)
-  actor.look(dx, dy, dist)
-})
+if (ipcRenderer) {
+  ipcRenderer.on('cursor', (_event, pos) => {
+    window.__petCursor(pos.x, pos.y)
+  })
+}
 
 setTimeout(() => { say('✦ 今天也要加油哦～', false); setTimeout(() => { if (!activeReminder) bubble.hidden = true }, 3200) }, 500)
 void refresh()

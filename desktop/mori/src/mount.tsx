@@ -105,14 +105,21 @@ function PetRoot({ handle }: { handle: ReturnType<typeof createHandle> }) {
   useEffect(() => {
     let revision = -1;
     let stopped = false;
-    const tick = async () => {
+    const ask = async (path: string) => {
       const req = (window as unknown as { require?: (id: string) => { ipcRenderer: { invoke: (channel: string, payload: unknown) => Promise<{ status?: number; body?: { revision?: number; svg?: string } }> } } }).require;
-      if (typeof req !== "function") return;
+      if (typeof req === "function") {
+        return req("electron").ipcRenderer.invoke("api", { method: "GET", path });
+      }
+      const res = await fetch(path);
+      const body = await res.json() as { revision?: number; svg?: string };
+      return { status: res.status, body };
+    };
+    const tick = async () => {
       try {
-        const meta = await req("electron").ipcRenderer.invoke("api", { method: "GET", path: "/api/workbench/pet-style?meta=1" });
+        const meta = await ask("/api/workbench/pet-style?meta=1");
         const next = meta.body?.revision;
         if (stopped || meta.status !== undefined && meta.status >= 400 || typeof next !== "number" || next === revision) return;
-        const full = await req("electron").ipcRenderer.invoke("api", { method: "GET", path: "/api/workbench/pet-style" });
+        const full = await ask("/api/workbench/pet-style");
         if (stopped || full.status !== undefined && full.status >= 400 || typeof full.body?.svg !== "string") return;
         revision = next;
         setSvg(full.body.svg);

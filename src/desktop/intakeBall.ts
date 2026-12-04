@@ -1,12 +1,11 @@
 /**
  * 拉起全局桌宠。
  *
- * DSH 桌面宿主以 ELECTRON_RUN_AS_NODE 跑插件，主进程里不能 require('electron')，
- * 所以实际走独立 Electron 子进程。Electron 优先 ~/.dsh/electron（与 dsh-pet 共用）；
- * 没有时会尝试调用已安装的 dsh-pet 的 ensure-electron 脚本自动下载。
+ * 本机已有 Electron（~/.dsh/electron 或 DSH_INTAKE_ELECTRON）时，仍用它开透明置顶小窗。
+ * 没有 Electron 时，Mac 用随包的系统小窗，Windows 用 Edge / Chrome 的应用窗口。
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,6 +20,10 @@ function dshHome(): string {
   return process.env.DSH_HOME && process.env.DSH_HOME !== '' ? process.env.DSH_HOME : join(homedir(), '.dsh')
 }
 
+function desktopRoot(): string {
+  return dirname(join(dirname(fileURLToPath(import.meta.url)), '../../desktop/intake-ball.cjs'))
+}
+
 function electronBinary(): string | undefined {
   const fromEnv = process.env.DSH_INTAKE_ELECTRON
   if (typeof fromEnv === 'string' && fromEnv !== '' && existsSync(fromEnv)) return fromEnv
@@ -33,117 +36,90 @@ function electronBinary(): string | undefined {
   return existsSync(candidate) ? candidate : undefined
 }
 
-function helperScript(): string {
-  return join(dirname(fileURLToPath(import.meta.url)), '../../desktop/intake-ball.cjs')
+function systemBrowser(): string | undefined {
+  const candidates = process.platform === 'darwin'
+    ? [
+        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      ]
+    : process.platform === 'win32'
+      ? [
+          join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Microsoft/Edge/Application/msedge.exe'),
+          join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Microsoft/Edge/Application/msedge.exe'),
+          join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Google/Chrome/Application/chrome.exe'),
+          join(process.env.LOCALAPPDATA ?? '', 'Google/Chrome/Application/chrome.exe'),
+        ]
+      : ['/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium']
+  return candidates.find((file) => file !== '' && existsSync(file))
 }
 
-/** DSH 插件进程在 RUN_AS_NODE 下跑，不能嵌入开 BrowserWindow。 */
-function canEmbedInCurrentProcess(): boolean {
-  if (process.env.ELECTRON_RUN_AS_NODE === '1') return false
-  return typeof process.versions.electron === 'string'
-}
-
-function bundledEnsureScript(): string {
-  return join(dirname(fileURLToPath(import.meta.url)), '../../desktop/ensure-electron.mjs')
-}
-
-function findEnsureElectronScript(): string | undefined {
-  const bundled = bundledEnsureScript()
-  if (existsSync(bundled)) return bundled
-  const profilesRoot = join(dshHome(), 'profiles')
-  if (!existsSync(profilesRoot)) return undefined
-  try {
-    for (const name of readdirSync(profilesRoot, { withFileTypes: true })) {
-      if (!name.isDirectory()) continue
-      const script = join(profilesRoot, name.name, 'node_modules/dsh-pet/scripts/ensure-electron.mjs')
-      if (existsSync(script)) return script
+function spawnPet(page: string, origin: string): { child: ChildProcess; via: string } | undefined {
+  const electron = electronBinary()
+  if (electron !== undefined) {
+    const env: NodeJS.ProcessEnv = { ...process.env, WORKBENCH_ORIGIN: origin }
+    delete env.ELECTRON_RUN_AS_NODE
+    return {
+      child: spawn(electron, [join(desktopRoot(), 'intake-ball.cjs')], { env, stdio: 'ignore', windowsHide: true }),
+      via: 'Electron',
     }
-  } catch { /* 扫目录失败就当作没有自动下载 */ }
+  }
+  if (process.platform === 'darwin') {
+    const bin = join(desktopRoot(), 'pet-host')
+    if (existsSync(bin)) return { child: spawn(bin, [page], { stdio: 'ignore' }), via: '系统窗口' }
+  }
+  if (process.platform === 'win32') {
+    const script = join(desktopRoot(), 'pet-host.ps1')
+    const shell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')
+    if (existsSync(script)) {
+      const command = existsSync(shell) ? shell : 'powershell.exe'
+      return {
+        child: spawn(command, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Url', page], {
+          windowsHide: true,
+          stdio: 'ignore',
+        }),
+        via: '系统浏览器',
+      }
+    }
+  }
+  const browser = systemBrowser()
+  if (browser !== undefined) {
+    return {
+      child: spawn(browser, [`--app=${page}`, '--new-window', '--window-size=230,320'], { stdio: 'ignore', windowsHide: true }),
+      via: '系统浏览器',
+    }
+  }
   return undefined
-}
-
-function runEnsureElectron(script: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const runtime = process.execPath
-    const env: NodeJS.ProcessEnv = { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
-    const child = spawn(runtime, [script], { env, stdio: 'ignore', windowsHide: true })
-    child.once('error', () => resolve(false))
-    child.once('exit', (code) => resolve(code === 0 && electronBinary() !== undefined))
-  })
 }
 
 export function startGlobalIntakeBall(ctx: HostLike, gate: GlobalIntakeGate): () => void {
   let stopped = false
   let child: ChildProcess | undefined
-  let ensuring = false
-  let ensureTried = false
   let attempts = 0
-  const maxSpawnAttempts = 3
-
-  async function tryLaunch(): Promise<void> {
-    if (stopped || child !== undefined) return
-    const server = ctx.webServer
-    const port = server?.port
-    if (typeof port !== 'number' || port <= 0) return
-
-    const script = helperScript()
-    if (!existsSync(script)) {
-      ctx.logger?.warn?.('[workbench] 桌宠窗口脚本缺失')
-      gate.setBall(false)
-      return
-    }
-
-    let bin = electronBinary()
-    if (bin === undefined && !ensureTried && !ensuring) {
-      const ensureScript = findEnsureElectronScript()
-      if (ensureScript !== undefined) {
-        ensuring = true
-        ensureTried = true
-        ctx.logger?.info?.('[workbench] 正在下载桌宠所需的 Electron（~/.dsh/electron）…')
-        const ok = await runEnsureElectron(ensureScript)
-        ensuring = false
-        if (!ok) {
-          ctx.logger?.warn?.('[workbench] 自动下载 Electron 失败；请安装 dsh-pet 插件或手动执行 dsh-pet 的 ensure:electron')
-        }
-        bin = electronBinary()
-      } else if (!canEmbedInCurrentProcess()) {
-        ensureTried = true
-      }
-    }
-
-    if (bin === undefined) {
-      if (!ensureTried) ensureTried = true
-      gate.setBall(false)
-      if (attempts === 0) {
-        ctx.logger?.warn?.(
-          '[workbench] 桌宠未启动：本机缺少 ~/.dsh/electron。请在 DSH 安装 dsh-pet 并打开一次桌宠，或配置环境变量 DSH_INTAKE_ELECTRON',
-        )
-      }
-      return
-    }
-
-    if (attempts >= maxSpawnAttempts) {
-      gate.setBall(false)
-      return
-    }
-
-    const origin = server?.getOrigin?.() || `http://127.0.0.1:${port}`
-    const env: NodeJS.ProcessEnv = { ...process.env, WORKBENCH_ORIGIN: origin }
-    delete env.ELECTRON_RUN_AS_NODE
-    attempts += 1
-    child = spawn(bin, [script], { env, stdio: 'ignore', windowsHide: true })
-    gate.setBall(true)
-    ctx.logger?.info?.('[workbench] 桌宠已启动（独立 Electron）')
-    child.once('exit', () => {
-      child = undefined
-      if (stopped) return
-      gate.setBall(false)
-    })
-  }
 
   const timer = setInterval(() => {
-    if (stopped || child !== undefined || ensuring) return
-    void tryLaunch()
+    if (stopped || child !== undefined) return
+    const port = ctx.webServer?.port
+    if (typeof port !== 'number' || port <= 0) return
+    if (attempts >= 3) {
+      gate.setBall(false)
+      return
+    }
+    const origin = ctx.webServer?.getOrigin?.() || `http://127.0.0.1:${port}`
+    const page = `${origin.replace(/\/$/, '')}/workbench-pet/intake-ball.html`
+    const next = spawnPet(page, origin)
+    attempts += 1
+    if (next === undefined) {
+      gate.setBall(false)
+      if (attempts === 1) ctx.logger?.warn?.('[workbench] 桌宠未启动：没有 Electron，也没有系统窗口或 Edge / Chrome')
+      return
+    }
+    child = next.child
+    gate.setBall(true)
+    ctx.logger?.info?.(`[workbench] 桌宠已用${next.via}启动`)
+    child.once('exit', () => {
+      child = undefined
+      if (!stopped) gate.setBall(false)
+    })
   }, 500)
   timer.unref?.()
 
